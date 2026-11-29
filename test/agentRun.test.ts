@@ -24,6 +24,7 @@ import {
 	type AgentRunView,
 } from '../nodes/Browserless/operations/agentRun/helpers.ts';
 import { buildHttpRequestOptions } from '../nodes/Browserless/shared/transport.ts';
+import { parseJsonArray, parseJsonObject, splitList } from '../nodes/Browserless/shared/utils.ts';
 
 const require = createRequire(import.meta.url);
 const typescript = require('typescript') as typeof import('typescript');
@@ -663,4 +664,150 @@ test('T12 Conflicts use the tidied lists', async () => {
 		formats: ['markdown'],
 		includeTags: ['article'],
 	});
+});
+
+async function runOperation(
+	operation: string,
+	parameters: Record<string, unknown>,
+	options: { continueOnFail?: boolean; response?: unknown; reject?: unknown } = {},
+): Promise<{ captured: IHttpRequestOptions | undefined; output: INodeExecutionData[][] }> {
+	let captured: IHttpRequestOptions | undefined;
+	const context = {
+		getInputData: () => [{ json: {} }],
+		getNodeParameter: (name: string, _index: number, fallback: unknown) => {
+			if (name === 'operation') return operation;
+			if (name in parameters) return parameters[name];
+			return fallback;
+		},
+		getCredentials: async () => ({ url: 'https://unit.invalid', token: 'redacted' }),
+		getNode: () => ({ name: 'Browserless', type: 'browserless', typeVersion: 1 }),
+		continueOnFail: () => options.continueOnFail ?? false,
+		helpers: {
+			httpRequestWithAuthentication: async (_credential: string, request: IHttpRequestOptions) => {
+				captured = request;
+				if (options.reject) throw options.reject;
+				return options.response ?? {};
+			},
+		},
+	} as unknown as IExecuteFunctions;
+
+	const output = await browserless.execute.call(context);
+	return { captured, output };
+}
+
+test('L1 splitList trims entries, drops empties and accepts lists', () => {
+	assert.deepEqual(splitList(' a, ,b ,,c'), ['a', 'b', 'c']);
+	assert.deepEqual(splitList(['x ', '', ' y']), ['x', 'y']);
+	assert.deepEqual(splitList(''), []);
+	assert.deepEqual(splitList(undefined), []);
+});
+
+test('L2 JSON helpers parse, skip empties and reject invalid input', () => {
+	assert.deepEqual(parseJsonObject('{"a":"1"}', 'Headers'), { a: '1' });
+	assert.equal(parseJsonObject('{}', 'Headers'), undefined);
+	assert.equal(parseJsonObject('', 'Headers'), undefined);
+	assert.deepEqual(parseJsonObject({ a: '1' }, 'Headers'), { a: '1' });
+	assert.throws(() => parseJsonObject('{bad', 'Headers'), /Headers must be valid JSON/);
+	assert.throws(() => parseJsonObject('[1]', 'Headers'), /Headers must be a JSON object/);
+	assert.deepEqual(parseJsonArray('[{"name":"a"}]', 'Cookies'), [{ name: 'a' }]);
+	assert.equal(parseJsonArray('[]', 'Cookies'), undefined);
+	assert.throws(() => parseJsonArray('{}', 'Cookies'), /Cookies must be a JSON array/);
+});
+
+test('M1 Crawl sends false for main content', async () => {
+	const { captured } = await runOperation('crawl', {
+		url: 'https://example.com',
+		additionalFields: { scrapeOnlyMainContent: false },
+	});
+	assert.deepEqual((captured?.body as Record<string, unknown>).scrapeOptions, {
+		onlyMainContent: false,
+	});
+});
+
+test('M2 Crawl trims tags and paths and drops empty entries', async () => {
+	const { captured } = await runOperation('crawl', {
+		url: 'https://example.com',
+		additionalFields: {
+			scrapeIncludeTags: ' article, ,main,',
+			scrapeExcludeTags: ' , ',
+			includePaths: '/blog/*, ',
+		},
+	});
+	const body = captured?.body as Record<string, unknown>;
+	assert.deepEqual(body.includePaths, ['/blog/*']);
+	assert.deepEqual(body.scrapeOptions, { includeTags: ['article', 'main'] });
+});
+
+test('M3 Search sends false for main content and drops empty tags', async () => {
+	const { captured } = await runOperation('search', {
+		query: 'browserless',
+		additionalFields: {
+			scrapeFormats: ['markdown'],
+			scrapeOnlyMainContent: false,
+			scrapeExcludeTags: 'nav, ,footer',
+			scrapeIncludeTags: ',',
+		},
+	});
+	assert.deepEqual((captured?.body as Record<string, unknown>).scrapeOptions, {
+		formats: ['markdown'],
+		onlyMainContent: false,
+		excludeTags: ['nav', 'footer'],
+	});
+});
+
+test('M4 Search and Crawl leave main content unset when the field is not added', async () => {
+	const search = await runOperation('search', {
+		query: 'browserless',
+		additionalFields: { scrapeFormats: ['markdown'] },
+	});
+	assert.deepEqual((search.captured?.body as Record<string, unknown>).scrapeOptions, {
+		formats: ['markdown'],
+	});
+	const crawl = await runOperation('crawl', { url: 'https://example.com', additionalFields: {} });
+	assert.equal((crawl.captured?.body as Record<string, unknown>).scrapeOptions, undefined);
+});
+
+test('J1 Invalid JSON fails the item instead of being ignored', async () => {
+	await assert.rejects(
+		runOperation('exportContent', {
+			url: 'https://example.com',
+			additionalFields: { headers: '{not json' },
+		}),
+		/Headers must be valid JSON/,
+	);
+	const { captured, output } = await runOperation(
+		'screenshot',
+		{ url: 'https://example.com', options: { cookies: '[{"name": ' } },
+		{ continueOnFail: true },
+	);
+	assert.equal(captured, undefined);
+	assert.match(String(output[0][0].json.error), /Cookies must be valid JSON/);
+});
+
+test('J2 Run Function rejects invalid context JSON', async () => {
+	await assert.rejects(
+		runOperation('runFunction', {
+			code: 'export default async () => ({})',
+			context: '{oops',
+		}),
+		/Context must be valid JSON/,
+	);
+});
+
+test('E1 Continue on fail keeps the HTTP status of API errors', async () => {
+	const { output } = await runOperation(
+		'search',
+		{ query: 'browserless', additionalFields: {} },
+		{
+			continueOnFail: true,
+			reject: Object.assign(new Error('Request failed with status code 401'), {
+				statusCode: 401,
+				httpCode: '401',
+			}),
+		},
+	);
+	const json = output[0][0].json;
+	assert.equal(json.httpCode, '401');
+	assert.equal(typeof json.error, 'string');
+	assert.deepEqual(output[0][0].pairedItem, { item: 0 });
 });

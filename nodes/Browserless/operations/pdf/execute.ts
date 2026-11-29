@@ -1,6 +1,7 @@
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { browserlessApiRequest, type BinaryResponse } from '../../shared/transport';
 import { buildRequestOptions } from '../../shared/descriptions';
+import { parseJsonArray } from '../../shared/utils';
 
 export async function execute(
 	this: IExecuteFunctions,
@@ -51,22 +52,10 @@ export async function execute(
 	if (additionalFields.blockConsentModals) body.blockConsentModals = true;
 
 	// Script/style injection
-	if (additionalFields.addScriptTag) {
-		try {
-			const parsed = JSON.parse(additionalFields.addScriptTag as string);
-			if (Array.isArray(parsed) && parsed.length > 0) body.addScriptTag = parsed;
-		} catch {
-			// ignore invalid JSON
-		}
-	}
-	if (additionalFields.addStyleTag) {
-		try {
-			const parsed = JSON.parse(additionalFields.addStyleTag as string);
-			if (Array.isArray(parsed) && parsed.length > 0) body.addStyleTag = parsed;
-		} catch {
-			// ignore invalid JSON
-		}
-	}
+	const addScriptTag = parseJsonArray(additionalFields.addScriptTag, 'Add Script Tag');
+	if (addScriptTag) body.addScriptTag = addScriptTag;
+	const addStyleTag = parseJsonArray(additionalFields.addStyleTag, 'Add Style Tag');
+	if (addStyleTag) body.addStyleTag = addStyleTag;
 
 	const response = (await browserlessApiRequest.call(this, 'POST', '/chromium/pdf', body, {
 		encoding: 'arraybuffer',

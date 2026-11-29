@@ -1,4 +1,5 @@
 import type {
+	IDataObject,
 	IExecuteFunctions,
 	INodeExecutionData,
 	INodeType,
@@ -49,7 +50,7 @@ export class Browserless implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Browserless',
 		name: 'browserless',
-		icon: 'file:browserless.svg',
+		icon: { light: 'file:browserless.svg', dark: 'file:browserless.svg' },
 		group: ['transform'],
 		version: [1],
 		subtitle: '={{ $parameter["operation"] }}',
@@ -210,19 +211,22 @@ export class Browserless implements INodeType {
 
 				returnData.push(...result);
 			} catch (error) {
+				const nodeError =
+					(error as { statusCode?: number }).statusCode !== undefined
+						? new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i })
+						: new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
+
 				if (this.continueOnFail()) {
-					returnData.push({
-						json: { error: (error as Error).message },
-						pairedItem: { item: i },
-					});
+					const json: IDataObject = { error: nodeError.message };
+					if (nodeError.description) json.description = nodeError.description;
+					if (nodeError instanceof NodeApiError && nodeError.httpCode) {
+						json.httpCode = nodeError.httpCode;
+					}
+					returnData.push({ json, pairedItem: { item: i } });
 					continue;
 				}
 
-				if ((error as { statusCode?: number }).statusCode !== undefined) {
-					throw new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i });
-				}
-
-				throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
+				throw nodeError;
 			}
 		}
 

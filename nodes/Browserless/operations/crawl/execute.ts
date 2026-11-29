@@ -1,5 +1,6 @@
 import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { browserlessApiRequest } from '../../shared/transport';
+import { parseJsonObject, splitList } from '../../shared/utils';
 
 export async function execute(
 	this: IExecuteFunctions,
@@ -24,38 +25,26 @@ export async function execute(
 	if (additionalFields.delay !== undefined) body.delay = additionalFields.delay;
 	if (additionalFields.sitemap) body.sitemap = additionalFields.sitemap;
 
-	if (additionalFields.includePaths) {
-		body.includePaths = (additionalFields.includePaths as string).split(',').map((s) => s.trim());
-	}
-	if (additionalFields.excludePaths) {
-		body.excludePaths = (additionalFields.excludePaths as string).split(',').map((s) => s.trim());
-	}
+	const includePaths = splitList(additionalFields.includePaths);
+	if (includePaths.length > 0) body.includePaths = includePaths;
+	const excludePaths = splitList(additionalFields.excludePaths);
+	if (excludePaths.length > 0) body.excludePaths = excludePaths;
 
 	// Build scrapeOptions
 	const scrapeOptions: Record<string, unknown> = {};
 	if (additionalFields.formats) scrapeOptions.formats = additionalFields.formats;
-	if (additionalFields.scrapeOnlyMainContent) scrapeOptions.onlyMainContent = true;
+	if (additionalFields.scrapeOnlyMainContent !== undefined) {
+		scrapeOptions.onlyMainContent = additionalFields.scrapeOnlyMainContent;
+	}
 	if (additionalFields.scrapeWaitFor) scrapeOptions.waitFor = additionalFields.scrapeWaitFor;
 	if (additionalFields.scrapeTimeout) scrapeOptions.timeout = additionalFields.scrapeTimeout;
 
-	if (additionalFields.scrapeIncludeTags) {
-		scrapeOptions.includeTags = (additionalFields.scrapeIncludeTags as string)
-			.split(',')
-			.map((s) => s.trim());
-	}
-	if (additionalFields.scrapeExcludeTags) {
-		scrapeOptions.excludeTags = (additionalFields.scrapeExcludeTags as string)
-			.split(',')
-			.map((s) => s.trim());
-	}
-	if (additionalFields.scrapeHeaders) {
-		try {
-			const parsed = JSON.parse(additionalFields.scrapeHeaders as string);
-			if (Object.keys(parsed).length > 0) scrapeOptions.headers = parsed;
-		} catch {
-			// ignore invalid JSON
-		}
-	}
+	const includeTags = splitList(additionalFields.scrapeIncludeTags);
+	if (includeTags.length > 0) scrapeOptions.includeTags = includeTags;
+	const excludeTags = splitList(additionalFields.scrapeExcludeTags);
+	if (excludeTags.length > 0) scrapeOptions.excludeTags = excludeTags;
+	const headers = parseJsonObject(additionalFields.scrapeHeaders, 'Scrape Headers');
+	if (headers) scrapeOptions.headers = headers;
 
 	if (Object.keys(scrapeOptions).length > 0) body.scrapeOptions = scrapeOptions;
 

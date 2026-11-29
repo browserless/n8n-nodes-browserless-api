@@ -1,5 +1,6 @@
 import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { browserlessApiRequest } from '../../shared/transport';
+import { splitList } from '../../shared/utils';
 
 export async function execute(
 	this: IExecuteFunctions,
@@ -26,14 +27,11 @@ export async function execute(
 	if (additionalFields.timeout) body.timeout = additionalFields.timeout;
 
 	// Location
-	if (additionalFields.locationCountry || additionalFields.locationLanguages) {
+	const languages = splitList(additionalFields.locationLanguages);
+	if (additionalFields.locationCountry || languages.length > 0) {
 		const location: Record<string, unknown> = {};
 		if (additionalFields.locationCountry) location.country = additionalFields.locationCountry;
-		if (additionalFields.locationLanguages) {
-			location.languages = (additionalFields.locationLanguages as string)
-				.split(',')
-				.map((s) => s.trim());
-		}
+		if (languages.length > 0) location.languages = languages;
 		body.location = location;
 	}
 

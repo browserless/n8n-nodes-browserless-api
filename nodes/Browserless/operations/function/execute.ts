@@ -1,5 +1,6 @@
 import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { browserlessApiRequest } from '../../shared/transport';
+import { parseJsonObject } from '../../shared/utils';
 
 export function buildFunctionRequestBody(code: string, context: Record<string, unknown>): string {
 	if (!/\bexport\s+default\b/.test(code)) {
@@ -27,12 +28,7 @@ export async function execute(
 	const code = this.getNodeParameter('code', index) as string;
 	const contextStr = this.getNodeParameter('context', index, '{}') as string;
 
-	let context: Record<string, unknown> = {};
-	try {
-		context = JSON.parse(contextStr);
-	} catch {
-		context = {};
-	}
+	const context = parseJsonObject(contextStr, 'Context') ?? {};
 
 	const body = buildFunctionRequestBody(code, context);
 
