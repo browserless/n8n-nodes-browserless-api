@@ -211,10 +211,14 @@ export class Browserless implements INodeType {
 
 				returnData.push(...result);
 			} catch (error) {
+				// n8n's request helpers already throw a NodeApiError (with httpCode, without
+				// statusCode); keep it as-is so the HTTP status isn't lost.
 				const nodeError =
-					(error as { statusCode?: number }).statusCode !== undefined
-						? new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i })
-						: new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
+					error instanceof NodeApiError || error instanceof NodeOperationError
+						? error
+						: (error as { statusCode?: number }).statusCode !== undefined
+							? new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i })
+							: new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
 
 				if (this.continueOnFail()) {
 					const json: IDataObject = { error: nodeError.message };

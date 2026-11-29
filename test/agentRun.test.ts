@@ -811,3 +811,33 @@ test('E1 Continue on fail keeps the HTTP status of API errors', async () => {
 	assert.equal(typeof json.error, 'string');
 	assert.deepEqual(output[0][0].pairedItem, { item: 0 });
 });
+
+test('E2 Continue on fail keeps httpCode from an error n8n already wrapped', async () => {
+	const { NodeApiError } = require('n8n-workflow') as typeof import('n8n-workflow');
+	const wrapped = new NodeApiError(
+		{ name: 'Browserless', type: 'browserless', typeVersion: 1 } as never,
+		{ message: 'Invalid token' },
+		{ httpCode: '401', description: 'Invalid token' },
+	);
+	const { output } = await runOperation(
+		'search',
+		{ query: 'browserless', additionalFields: {} },
+		{ continueOnFail: true, reject: wrapped },
+	);
+	const json = output[0][0].json;
+	assert.equal(json.httpCode, '401');
+	assert.equal(json.description, 'Invalid token');
+});
+
+test('E3 An error n8n already wrapped is rethrown unchanged', async () => {
+	const { NodeApiError } = require('n8n-workflow') as typeof import('n8n-workflow');
+	const wrapped = new NodeApiError(
+		{ name: 'Browserless', type: 'browserless', typeVersion: 1 } as never,
+		{ message: 'Invalid token' },
+		{ httpCode: '401' },
+	);
+	await assert.rejects(
+		runOperation('search', { query: 'browserless', additionalFields: {} }, { reject: wrapped }),
+		(error: unknown) => error === wrapped,
+	);
+});
