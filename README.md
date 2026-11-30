@@ -41,7 +41,7 @@ Search, Map URLs, Crawl, and Batch Scrape support residential or datacenter prox
 
 Screenshot, PDF, Run Function, Export, and Performance Audit have a **Connection Options** collection for launch JSON, request timeout, saved profiles, and proxy routing. Proxy controls include country/state/city, sticky IP, locale matching, presets, and external proxy certificates. Launch Options accepts a JSON object, for example `{"headless":false,"args":["--lang=de-DE"]}`. These settings are sent as URL query parameters, separate from the request body.
 
-Unblock exposes these settings under **Additional Fields**, along with **Emulation OS**, **Emulated Device**, **Device Type**, desktop **Screen**, **Device Scale Factor**, and **Device Slot**. Smart Scrape already exposes OS and device selection; its API does not accept desktop screen/slot parameters. Use `emulationOs=ios` and `deviceType=tablet` for an iPad; use a desktop OS for screen/slot settings. Device Scale Factor requires Screen. Device Slot requires an account and server support.
+Unblock exposes these settings under **Additional Fields**, along with **Emulation OS**, **Emulated Device**, **Device Type**. Smart Scrape also exposes OS and device selection. Neither API accepts desktop screen, pixel-ratio, or identity-slot query parameters. Use `emulationOs=ios` and `deviceType=tablet` for an iPad.
 
 OS spoofing is supported by Smart Scrape and Unblock, not the ordinary Screenshot, PDF, Function, Export, or Performance routes. For an OS-specific screenshot/PDF, use Smart Scrape with the corresponding output format. Agent Run does not accept OS/device fields. See [OS emulation](https://docs.browserless.io/baas/bot-detection/os-emulation).
 

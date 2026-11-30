@@ -23,16 +23,7 @@ export async function execute(
 		if (value) body[key] = value as IDataObject;
 	}
 	const qs: IDataObject = buildConnectionQuery(fields);
-	for (const key of [
-		'emulationOs',
-		'emulatedDevice',
-		'deviceType',
-		'screen',
-		'deviceScaleFactor',
-		'deviceSlot',
-		'replay',
-		'solveCaptchas',
-	])
+	for (const key of ['emulationOs', 'emulatedDevice', 'deviceType', 'replay', 'solveCaptchas'])
 		if (fields[key] !== undefined && fields[key] !== '') qs[key] = fields[key];
 	const response = await browserlessApiRequest.call(this, 'POST', '/chromium/unblock', body, {
 		qs,

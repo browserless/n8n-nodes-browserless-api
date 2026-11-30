@@ -1290,9 +1290,6 @@ test('Unblock forwards OS/device persona and launch settings without leaking int
 	const fields = {
 		emulationOs: 'macos',
 		emulatedDevice: 'macbook-air-m4',
-		screen: '1920x1080',
-		deviceScaleFactor: 1.25,
-		deviceSlot: 0,
 		profile: 'saved',
 		launch: { headless: false },
 		proxySticky: false,
@@ -1335,16 +1332,7 @@ test('connection option UI is scoped to supported routes and keeps existing defa
 		({ name, displayOptions }) =>
 			name === 'additionalFields' && displayOptions?.show?.operation?.includes('unblock'),
 	);
-	for (const name of [
-		'emulationOs',
-		'emulatedDevice',
-		'deviceType',
-		'deviceSlot',
-		'screen',
-		'deviceScaleFactor',
-		'launch',
-		'profile',
-	])
+	for (const name of ['emulationOs', 'emulatedDevice', 'deviceType', 'launch', 'profile'])
 		assert.ok(unblock?.options?.some((field) => field.name === name));
 });
 
@@ -1358,4 +1346,26 @@ test('Screenshot consent modal blocking preserves explicit false', async () => {
 		assert.equal((captured?.body as IDataObject).blockConsentModals, blockConsentModals);
 		assert.deepEqual(captured?.qs, {});
 	}
+});
+
+test('Unblock excludes query parameters outside its REST contract', async () => {
+	const { captured } = await runOperation('unblock', {
+		url: 'https://example.com',
+		additionalFields: {
+			emulationOs: 'windows',
+			screen: '1920x1080',
+			deviceScaleFactor: 1.25,
+			deviceSlot: 0,
+		},
+	});
+	assert.deepEqual(captured?.qs, { emulationOs: 'windows' });
+	const fields = browserless.description.properties.find(
+		({ name, displayOptions }) =>
+			name === 'additionalFields' && displayOptions?.show?.operation?.includes('unblock'),
+	);
+	for (const name of ['screen', 'deviceScaleFactor', 'deviceSlot'])
+		assert.equal(
+			fields?.options?.some((field) => field.name === name),
+			false,
+		);
 });

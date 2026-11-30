@@ -41,24 +41,7 @@ export const unblockFields: INodeProperties[] = [
 				default: true,
 				description: 'Whether to return cookies',
 			},
-			{
-				displayName: 'Device Scale Factor',
-				name: 'deviceScaleFactor',
-				type: 'options',
-				default: 1,
-				options: [
-					{ name: '1', value: 1 },
-					{ name: '1.25', value: 1.25 },
-				],
-			},
-			{
-				displayName: 'Device Slot',
-				name: 'deviceSlot',
-				type: 'number',
-				default: 0,
-				typeOptions: { minValue: 0 },
-				description: 'Stable desktop identity slot; requires an account and server support',
-			},
+
 			{
 				displayName: 'Device Type',
 				name: 'deviceType',
@@ -175,14 +158,7 @@ export const unblockFields: INodeProperties[] = [
 				default: false,
 				description: 'Whether to record the session',
 			},
-			{
-				displayName: 'Screen',
-				name: 'screen',
-				type: 'string',
-				default: '',
-				description:
-					'Desktop screen size as WIDTHxHEIGHT, with each dimension between 640 and 7680',
-			},
+
 			{
 				displayName: 'Screenshot',
 				name: 'screenshot',
