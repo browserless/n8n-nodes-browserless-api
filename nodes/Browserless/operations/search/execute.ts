@@ -1,5 +1,6 @@
 import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { browserlessApiRequest } from '../../shared/transport';
+import { splitList } from '../../shared/utils';
 
 export async function execute(
 	this: IExecuteFunctions,
@@ -34,19 +35,15 @@ export async function execute(
 		const scrapeOptions: Record<string, unknown> = {
 			formats: scrapeFormats,
 		};
-		if (additionalFields.scrapeOnlyMainContent) scrapeOptions.onlyMainContent = true;
+		if (additionalFields.scrapeOnlyMainContent !== undefined) {
+			scrapeOptions.onlyMainContent = additionalFields.scrapeOnlyMainContent;
+		}
 		if (additionalFields.scrapeStripNonContentTags) scrapeOptions.stripNonContentTags = true;
 		if (additionalFields.scrapeRemoveBase64Images) scrapeOptions.removeBase64Images = true;
-		if (additionalFields.scrapeIncludeTags) {
-			scrapeOptions.includeTags = (additionalFields.scrapeIncludeTags as string)
-				.split(',')
-				.map((s) => s.trim());
-		}
-		if (additionalFields.scrapeExcludeTags) {
-			scrapeOptions.excludeTags = (additionalFields.scrapeExcludeTags as string)
-				.split(',')
-				.map((s) => s.trim());
-		}
+		const includeTags = splitList(additionalFields.scrapeIncludeTags);
+		if (includeTags.length > 0) scrapeOptions.includeTags = includeTags;
+		const excludeTags = splitList(additionalFields.scrapeExcludeTags);
+		if (excludeTags.length > 0) scrapeOptions.excludeTags = excludeTags;
 		body.scrapeOptions = scrapeOptions;
 	}
 

@@ -1,5 +1,6 @@
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { browserlessApiRequest, type BinaryResponse } from '../../shared/transport';
+import { parseJsonObject } from '../../shared/utils';
 
 export async function execute(
 	this: IExecuteFunctions,
@@ -37,14 +38,8 @@ export async function execute(
 	}
 
 	// Headers
-	if (additionalFields.headers) {
-		try {
-			const parsed = JSON.parse(additionalFields.headers as string);
-			if (Object.keys(parsed).length > 0) body.headers = parsed;
-		} catch {
-			// ignore invalid JSON
-		}
-	}
+	const headers = parseJsonObject(additionalFields.headers, 'Headers');
+	if (headers) body.headers = headers;
 
 	const response = (await browserlessApiRequest.call(this, 'POST', '/chromium/export', body, {
 		encoding: 'arraybuffer',

@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { parseJsonArray, parseJsonObject, splitList } from './utils';
 
 /** Shared URL field used by most operations */
 export function getUrlField(operations: string[]): INodeProperties {
@@ -275,31 +276,16 @@ export function buildRequestOptions(options: Record<string, unknown>): Record<st
 	}
 
 	// Cookies
-	if (options.cookies) {
-		try {
-			const parsed = JSON.parse(options.cookies as string);
-			if (Array.isArray(parsed) && parsed.length > 0) result.cookies = parsed;
-		} catch {
-			// ignore invalid JSON
-		}
-	}
+	const cookies = parseJsonArray(options.cookies, 'Cookies');
+	if (cookies) result.cookies = cookies;
 
 	// Extra HTTP headers
-	if (options.setExtraHTTPHeaders) {
-		try {
-			const parsed = JSON.parse(options.setExtraHTTPHeaders as string);
-			if (Object.keys(parsed).length > 0) result.setExtraHTTPHeaders = parsed;
-		} catch {
-			// ignore invalid JSON
-		}
-	}
+	const extraHeaders = parseJsonObject(options.setExtraHTTPHeaders, 'Extra HTTP Headers');
+	if (extraHeaders) result.setExtraHTTPHeaders = extraHeaders;
 
 	// Reject patterns/resources
-	if (options.rejectRequestPattern) {
-		result.rejectRequestPattern = (options.rejectRequestPattern as string)
-			.split(',')
-			.map((s) => s.trim());
-	}
+	const rejectRequestPattern = splitList(options.rejectRequestPattern);
+	if (rejectRequestPattern.length > 0) result.rejectRequestPattern = rejectRequestPattern;
 	if (
 		options.rejectResourceTypes &&
 		Array.isArray(options.rejectResourceTypes) &&
