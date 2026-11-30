@@ -9,6 +9,7 @@ import type {
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import { getUrlField, getWaitOptions } from './shared/descriptions';
+import { connectionOptions } from './shared/connectionOptions';
 
 import { smartScrapeFields } from './operations/smartScrape/description';
 import { screenshotFields } from './operations/screenshot/description';
@@ -32,6 +33,18 @@ import { execute as executePerformance } from './operations/performance/execute'
 import { execute as executeCrawl } from './operations/crawl/execute';
 import { execute as executeAgentRun } from './operations/agentRun/execute';
 
+import { jobFields } from './operations/jobs/description';
+import { execute as executeJob } from './operations/jobs/execute';
+
+import { batchScrapeFields } from './operations/batchScrape/description';
+import { execute as executeBatchScrape } from './operations/batchScrape/execute';
+
+import { scraperFields } from './operations/scrapers/description';
+import { execute as executeScraper } from './operations/scrapers/execute';
+
+import { unblockFields } from './operations/unblock/description';
+import { execute as executeUnblock } from './operations/unblock/execute';
+
 // Operations that accept a URL parameter
 const URL_OPERATIONS = [
 	'smartScrape',
@@ -41,10 +54,11 @@ const URL_OPERATIONS = [
 	'exportContent',
 	'performanceAudit',
 	'crawl',
+	'unblock',
 ];
 
 // Browser-based operations that accept Puppeteer options (viewport, cookies, auth, waitFor, etc.)
-const BROWSER_OPERATIONS = ['smartScrape', 'screenshot', 'pdf'];
+const BROWSER_OPERATIONS = ['screenshot', 'pdf'];
 
 export class Browserless implements INodeType {
 	description: INodeTypeDescription = {
@@ -77,6 +91,30 @@ export class Browserless implements INodeType {
 				noDataExpression: true,
 				options: [
 					{
+						name: 'Batch Scrape',
+						value: 'batchScrape',
+						description: 'Scrape a list of URLs asynchronously',
+						action: 'Scrape a batch of urls',
+					},
+					{
+						name: 'Cancel Agent Run',
+						value: 'agentRunCancel',
+						description: 'Cancel Agent Run and return the API response',
+						action: 'Cancel agent run',
+					},
+					{
+						name: 'Cancel Batch Scrape',
+						value: 'batchScrapeCancel',
+						description: 'Cancel Batch Scrape and return the API response',
+						action: 'Cancel batch scrape',
+					},
+					{
+						name: 'Cancel Crawl',
+						value: 'crawlCancel',
+						description: 'Cancel Crawl and return the API response',
+						action: 'Cancel crawl',
+					},
+					{
 						name: 'Crawl',
 						value: 'crawl',
 						description: 'Crawl a website and extract content from every page',
@@ -87,6 +125,42 @@ export class Browserless implements INodeType {
 						value: 'exportContent',
 						description: 'Fetch a URL and stream it in its native content type',
 						action: 'Export page content',
+					},
+					{
+						name: 'Get Agent Run',
+						value: 'agentRunGet',
+						description: 'Get Agent Run and return the API response',
+						action: 'Get agent run',
+					},
+					{
+						name: 'Get Batch Scrape',
+						value: 'batchScrapeGet',
+						description: 'Get Batch Scrape and return the API response',
+						action: 'Get batch scrape',
+					},
+					{
+						name: 'Get Crawl',
+						value: 'crawlGet',
+						description: 'Get Crawl and return the API response',
+						action: 'Get crawl',
+					},
+					{
+						name: 'List Agent Runs',
+						value: 'agentRunList',
+						description: 'List Agent Runs and return the API response',
+						action: 'List agent runs',
+					},
+					{
+						name: 'List Crawls',
+						value: 'crawlList',
+						description: 'List Crawls and return the API response',
+						action: 'List crawls',
+					},
+					{
+						name: 'List Scrapers',
+						value: 'scraperList',
+						description: 'List available scrapers and their APIs',
+						action: 'List available scrapers',
 					},
 					{
 						name: 'Map URLs',
@@ -119,6 +193,12 @@ export class Browserless implements INodeType {
 						action: 'Run a custom function',
 					},
 					{
+						name: 'Run Scraper',
+						value: 'scraperRun',
+						description: 'Run a named scraper API',
+						action: 'Run a scraper API',
+					},
+					{
 						name: 'Screenshot',
 						value: 'screenshot',
 						description: 'Capture a screenshot of a page as PNG, JPEG, or WebP',
@@ -136,6 +216,12 @@ export class Browserless implements INodeType {
 						description: 'Scrape a page with automatic fallbacks for blocked or JS-heavy sites',
 						action: 'Smart scrape a page',
 					},
+					{
+						name: 'Unblock',
+						value: 'unblock',
+						description: 'Get content and cookies from a protected page',
+						action: 'Unblock a page',
+					},
 				],
 				default: 'smartScrape',
 			},
@@ -145,6 +231,7 @@ export class Browserless implements INodeType {
 
 			// Shared wait/navigation options
 			getWaitOptions(BROWSER_OPERATIONS),
+			connectionOptions,
 
 			// Operation-specific fields
 			...smartScrapeFields,
@@ -156,6 +243,10 @@ export class Browserless implements INodeType {
 			...exportFields,
 			...performanceFields,
 			...crawlFields,
+			...jobFields,
+			...batchScrapeFields,
+			...scraperFields,
+			...unblockFields,
 			...agentRunFields,
 		],
 	};
@@ -171,6 +262,26 @@ export class Browserless implements INodeType {
 				let result: INodeExecutionData[];
 
 				switch (operation) {
+					case 'agentRunGet':
+					case 'agentRunList':
+					case 'agentRunCancel':
+					case 'crawlGet':
+					case 'crawlList':
+					case 'crawlCancel':
+					case 'batchScrapeGet':
+					case 'batchScrapeCancel':
+						result = await executeJob.call(this, i);
+						break;
+					case 'batchScrape':
+						result = await executeBatchScrape.call(this, i);
+						break;
+					case 'scraperRun':
+					case 'scraperList':
+						result = await executeScraper.call(this, i);
+						break;
+					case 'unblock':
+						result = await executeUnblock.call(this, i);
+						break;
 					case 'smartScrape':
 						result = await executeSmartScrape.call(this, i);
 						break;

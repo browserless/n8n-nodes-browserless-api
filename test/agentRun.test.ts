@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import type {
+	IDataObject,
 	IExecuteFunctions,
 	IHttpRequestOptions,
 	INodeExecutionData,
@@ -300,14 +301,14 @@ const operations = (operationProperty.options ?? []) as Array<{
 	action?: string;
 }>;
 
-test('U29 exposes exactly ten alphabetically named operations', () => {
-	assert.equal(operations.length, 10);
+test('U29 exposes all alphabetically named operations', () => {
+	assert.equal(operations.length, 22);
 	const names = operations.map(({ name }) => name);
 	assert.deepEqual(
 		names,
 		[...names].sort((a, b) => a.localeCompare(b)),
 	);
-	assert.deepEqual(names.slice(4, 7), ['Performance Audit', 'Run Agent', 'Run Function']);
+	assert.ok(names.includes('Run Agent'));
 });
 
 test('U30 exposes the complete Run Agent option', () => {
@@ -333,17 +334,20 @@ test('U31 gates every Agent field and defaults waiting to true', () => {
 	}
 });
 
-test('U32 exposes the exact twelve additional settings with expected types and defaults', () => {
+test('U32 exposes the agent additional settings with expected types and defaults', () => {
 	const additional = agentRunFields.find(({ name }) => name === 'additionalFields');
 	const settings = (additional?.options ?? []) as INodeProperties[];
 	assert.deepEqual(
 		settings.map(({ name, type, default: defaultValue }) => [name, type, defaultValue]),
 		[
 			['allowedDomains', 'string', ''],
-			['maxSteps', 'number', 30],
+			['formats', 'multiOptions', []],
+			['maxSteps', 'number', 60],
+			['onHumanNeeded', 'options', 'fail'],
 			['profile', 'string', ''],
 			['proxy', 'options', ''],
 			['proxyCountry', 'string', ''],
+			['replay', 'boolean', false],
 			['responseSchema', 'json', '{}'],
 			['solveCaptchas', 'boolean', false],
 			['startUrl', 'string', ''],
@@ -373,7 +377,7 @@ test('U35 documents Run Agent and removes stale operation entries', () => {
 	const operationsSection =
 		readme.split('## Operations')[1]?.split('## Agentic browsing (MCP)')[0] ?? '';
 	assert.match(operationsSection, /\*\*Run Agent\*\*/);
-	for (const stale of ['Get Content', 'Scrape', 'Unblock'])
+	for (const stale of ['Get Content', 'Scrape'])
 		assert.doesNotMatch(operationsSection, new RegExp(`\\*\\*${stale}\\*\\*`));
 	assert.match(readme, /Run Agent.*self-contained task over REST/);
 });
@@ -474,14 +478,16 @@ async function runSmartScrapeCollectingErrors(
 	return { captured, output };
 }
 
-test('S1 Smart Scrape exposes exactly three optional additional fields', () => {
+test('S1 Smart Scrape preserves existing content filter fields', () => {
 	const additional = smartScrapeFields.find(({ name }) => name === 'additionalFields');
 	assert.equal(additional?.type, 'collection');
 	assert.deepEqual(additional?.default, {});
 	assert.deepEqual(additional?.displayOptions?.show?.operation, ['smartScrape']);
 	const settings = (additional?.options ?? []) as INodeProperties[];
 	assert.deepEqual(
-		settings.map(({ name, type, default: defaultValue }) => [name, type, defaultValue]),
+		settings
+			.filter(({ name }) => ['excludeTags', 'includeTags', 'onlyMainContent'].includes(name))
+			.map(({ name, type, default: defaultValue }) => [name, type, defaultValue]),
 		[
 			['excludeTags', 'string', ''],
 			['includeTags', 'string', ''],
@@ -518,7 +524,9 @@ test('S5 Smart Scrape fields do not leak into shared or sibling collections', ()
 		if (
 			property.name === 'options' ||
 			(property.name === 'additionalFields' &&
-				!property.displayOptions?.show?.operation?.includes('smartScrape'))
+				!property.displayOptions?.show?.operation?.some(
+					(op) => op === 'smartScrape' || op === 'batchScrape',
+				))
 		) {
 			for (const field of ['onlyMainContent', 'includeTags', 'excludeTags']) {
 				assert.equal(
@@ -683,6 +691,11 @@ async function runOperation(
 		getNode: () => ({ name: 'Browserless', type: 'browserless', typeVersion: 1 }),
 		continueOnFail: () => options.continueOnFail ?? false,
 		helpers: {
+			prepareBinaryData: async (data: Buffer, fileName: string, mimeType: string) => ({
+				data: data.toString('base64'),
+				fileName,
+				mimeType,
+			}),
 			httpRequestWithAuthentication: async (_credential: string, request: IHttpRequestOptions) => {
 				captured = request;
 				if (options.reject) throw options.reject;
@@ -840,4 +853,509 @@ test('E3 An error n8n already wrapped is rethrown unchanged', async () => {
 		runOperation('search', { query: 'browserless', additionalFields: {} }, { reject: wrapped }),
 		(error: unknown) => error === wrapped,
 	);
+});
+
+test('route updates preserve agent capture, replay and handoff settings', async () => {
+	const fields = {
+		formats: ['html', 'screenshot'],
+		replay: false,
+		onHumanNeeded: 'pause',
+		webhookUrl: 'https://example.com/hook',
+		webhookEvents: ['needs_human'],
+	};
+	const { captured } = await runOperation(
+		'agentRun',
+		{ query, waitForResult: false, additionalFields: fields },
+		{ response: { id: 'run_1', status: 'pending' } },
+	);
+	assert.deepEqual(captured?.body, {
+		query,
+		formats: fields.formats,
+		replay: false,
+		onHumanNeeded: 'pause',
+		webhook: { url: fields.webhookUrl, events: fields.webhookEvents },
+	});
+	const result = await pollUntilTerminal({
+		get: async () => ({ status: 'needs_human', liveURL: 'https://example.com/live' }),
+		deadlineAt: 100,
+		intervalMs: 1,
+		now: () => 0,
+		sleep: async () => {},
+	});
+	assert.equal(result.waitTimedOut, false);
+	assert.equal(result.view.liveURL, 'https://example.com/live');
+});
+
+test('Smart Scrape sends supported body options and separate query parameters', async () => {
+	const fields = {
+		proxy: 'datacenter',
+		profile: 'saved',
+		timeout: 10000,
+		emulationOs: 'ios',
+		deviceType: 'tablet',
+		emulatedDevice: 'ipad-pro-11',
+		waitFor: 0,
+		blockAds: false,
+		maxAge: 0,
+		strategyCache: false,
+		storeInCache: false,
+		headers: '{"Accept-Language":"es"}',
+		location: '{"country":"US"}',
+		actions: '[{"type":"click","selector":"button"}]',
+		jsonOptions: '{"prompt":"Extract title"}',
+		screenshotOptions: '{"fullPage":false}',
+	};
+	const { captured } = await runOperation('smartScrape', {
+		url: 'https://example.com',
+		formats: ['json', 'screenshot'],
+		options: {
+			cookies: '[]',
+			html: '<p>ignored</p>',
+			waitUntil: 'load',
+			viewportWidth: 100,
+			waitForTimeout: 500,
+			blockAds: true,
+		},
+		additionalFields: fields,
+	});
+	assert.deepEqual(captured?.qs, {
+		profile: 'saved',
+		timeout: 10000,
+		emulationOs: 'ios',
+		deviceType: 'tablet',
+		emulatedDevice: 'ipad-pro-11',
+	});
+	assert.deepEqual(captured?.body, {
+		url: 'https://example.com',
+		formats: ['json', 'screenshot'],
+		proxy: 'datacenter',
+		waitFor: 0,
+		blockAds: false,
+		maxAge: 0,
+		strategyCache: false,
+		storeInCache: false,
+		headers: { 'Accept-Language': 'es' },
+		location: { country: 'US' },
+		actions: [{ type: 'click', selector: 'button' }],
+		jsonOptions: { prompt: 'Extract title' },
+		screenshotOptions: { fullPage: false },
+	});
+});
+
+test('Smart Scrape rejects malformed advanced JSON before sending', async () => {
+	for (const fields of [{ actions: '{}' }, { jsonOptions: '[]' }, { headers: '{oops' }]) {
+		const result = await runOperation(
+			'smartScrape',
+			{ url: 'https://example.com', additionalFields: fields },
+			{ continueOnFail: true },
+		);
+		assert.equal(result.captured, undefined);
+		assert.match(String(result.output[0][0].json.error), /JSON/);
+	}
+});
+
+test('job operations encode IDs, preserve pagination, and keep GET bodies absent', async () => {
+	for (const [operation, method, route] of [
+		['agentRunGet', 'GET', '/agent/run'],
+		['agentRunCancel', 'DELETE', '/agent/run'],
+		['crawlGet', 'GET', '/crawl'],
+		['crawlCancel', 'DELETE', '/crawl'],
+		['batchScrapeGet', 'GET', '/batch-scrape'],
+		['batchScrapeCancel', 'DELETE', '/batch-scrape'],
+	]) {
+		const response = { status: 'completed', data: [], next: 'next-page' };
+		const { captured, output } = await runOperation(
+			operation,
+			{ jobId: 'id/?token=bad', skip: 100 },
+			{ response },
+		);
+		assert.equal(captured?.method, method);
+		assert.equal(captured?.url, `https://unit.invalid${route}/id%2F%3Ftoken%3Dbad`);
+		if (method === 'GET') assert.equal(captured?.body, undefined);
+		assert.deepEqual(captured?.qs, method === 'GET' && route !== '/agent/run' ? { skip: 100 } : {});
+		assert.deepEqual(output, [[{ json: response, pairedItem: { item: 0 } }]]);
+	}
+	for (const operation of ['agentRunList', 'crawlList']) {
+		const { captured } = await runOperation(operation, {
+			additionalFields: { limit: 5, cursor: 'a+/=', status: 'failed', token: 'not-allowed' },
+		});
+		assert.deepEqual(captured?.qs, { limit: 5, cursor: 'a+/=', status: 'failed' });
+		assert.equal(captured?.body, undefined);
+	}
+	await assert.rejects(runOperation('crawlGet', { jobId: ' ' }), /Job ID is required/);
+});
+
+test('Batch Scrape sends flat options and retains explicit false and zero', async () => {
+	const { captured, output } = await runOperation(
+		'batchScrape',
+		{
+			urls: '["https://example.com"]',
+			additionalFields: {
+				formats: ['rawText'],
+				onlyMainContent: false,
+				ignoreInvalidURLs: false,
+				waitFor: 0,
+				profile: 'saved',
+				proxy: 'datacenter',
+				headers: '{"x-test":"yes"}',
+				includeTags: 'main, , article',
+				webhookUrl: 'https://example.com/hook',
+				webhookEvents: ['page'],
+			},
+		},
+		{ response: { id: 'batch_1' } },
+	);
+	assert.equal(captured?.url, 'https://unit.invalid/batch-scrape');
+	assert.deepEqual(captured?.body, {
+		urls: ['https://example.com'],
+		formats: ['rawText'],
+		onlyMainContent: false,
+		ignoreInvalidURLs: false,
+		waitFor: 0,
+		proxy: 'datacenter',
+		headers: { 'x-test': 'yes' },
+		includeTags: ['main', 'article'],
+		webhook: { url: 'https://example.com/hook', events: ['page'] },
+	});
+	assert.deepEqual(captured?.qs, { profile: 'saved' });
+	assert.deepEqual(output[0][0].json, { id: 'batch_1' });
+	for (const urls of ['{}', '[]', '[1]'])
+		await assert.rejects(runOperation('batchScrape', { urls }), /JSON array/);
+});
+
+test('Crawl preserves submit-only behavior and adds profile, proxy and rawText', async () => {
+	const { captured, output } = await runOperation(
+		'crawl',
+		{
+			url: 'https://example.com',
+			additionalFields: { profile: 'saved', scrapeProxy: 'datacenter', formats: ['rawText'] },
+		},
+		{ response: { id: 'crawl_1' } },
+	);
+	assert.deepEqual(captured?.qs, { profile: 'saved' });
+	assert.deepEqual(captured?.body, {
+		url: 'https://example.com',
+		limit: 50,
+		scrapeOptions: { proxy: 'datacenter', formats: ['rawText'] },
+	});
+	assert.deepEqual(output[0][0].json, { id: 'crawl_1' });
+});
+
+test('job polling stops for completion, failure, cancellation and deadline', async () => {
+	for (const status of ['completed', 'failed', 'cancelled', 'in-progress']) {
+		const response = { status, next: 'next-page', data: [{ url: 'https://example.com' }] };
+		let reads = 0;
+		const result = await pollUntilTerminal({
+			get: async () => {
+				reads++;
+				return response;
+			},
+			terminalStatuses: new Set(['completed', 'failed', 'cancelled']),
+			deadlineAt: 1,
+			intervalMs: 1,
+			now: () => 2,
+			sleep: async () => {},
+		});
+		assert.equal(reads, 1);
+		assert.deepEqual(result.view, response);
+		assert.equal(result.waitTimedOut, status === 'in-progress');
+	}
+});
+
+test('Search and Map forward proxy selection', async () => {
+	for (const operation of ['search', 'mapUrls']) {
+		const { captured } = await runOperation(operation, {
+			url: 'https://example.com',
+			query: 'test',
+			additionalFields: { proxy: 'datacenter' },
+		});
+		assert.equal((captured?.body as IDataObject).proxy, 'datacenter');
+	}
+});
+
+test('Scrapers list and run use authenticated routes and parse parameters', async () => {
+	const listed = await runOperation('scraperList', {});
+	assert.equal(listed.captured?.url, 'https://unit.invalid/scrapers');
+	assert.equal(listed.captured?.method, 'GET');
+	const { captured } = await runOperation('scraperRun', {
+		scraper: 'test/name',
+		scraperApi: 'lookup',
+		additionalFields: { url: 'https://example.com', params: '{"id":123}', timeout: 12345 },
+	});
+	assert.equal(captured?.url, 'https://unit.invalid/scrapers/test%2Fname/lookup');
+	assert.deepEqual(captured?.body, { url: 'https://example.com', params: { id: 123 } });
+	assert.deepEqual(captured?.qs, { timeout: 12345 });
+	await assert.rejects(
+		runOperation('scraperRun', {
+			scraper: 'test',
+			scraperApi: 'lookup',
+			additionalFields: { params: '[]' },
+		}),
+		/JSON object/,
+	);
+});
+
+test('Unblock keeps body options and connection parameters separate', async () => {
+	const { captured } = await runOperation('unblock', {
+		url: 'https://example.com',
+		additionalFields: {
+			cookies: false,
+			content: true,
+			screenshot: false,
+			browserWSEndpoint: true,
+			ttl: 30000,
+			waitForTimeout: 0,
+			gotoOptions: '{"waitUntil":"load"}',
+			proxy: 'residential',
+			proxyCountry: 'US',
+			replay: false,
+			solveCaptchas: true,
+			timeout: 60000,
+		},
+	});
+	assert.equal(captured?.url, 'https://unit.invalid/chromium/unblock');
+	assert.deepEqual(captured?.body, {
+		url: 'https://example.com',
+		cookies: false,
+		content: true,
+		screenshot: false,
+		browserWSEndpoint: true,
+		ttl: 30000,
+		waitForTimeout: 0,
+		gotoOptions: { waitUntil: 'load' },
+	});
+	assert.deepEqual(captured?.qs, {
+		proxy: 'residential',
+		proxyCountry: 'US',
+		replay: false,
+		solveCaptchas: true,
+		timeout: 60000,
+	});
+});
+
+test('Crawl and Batch Scrape submit then poll without losing job ID or pagination', async () => {
+	await Promise.all(
+		['crawl', 'batchScrape'].map(async (operation) => {
+			const requests: IHttpRequestOptions[] = [];
+			const params: Record<string, unknown> = {
+				operation,
+				url: 'https://example.com',
+				urls: '["https://example.com"]',
+				waitForResult: true,
+				maxWait: 1000,
+			};
+			const response = {
+				status: operation === 'crawl' ? 'completed' : 'in-progress',
+				next: 'next-page',
+				data: [{ url: 'https://example.com' }],
+			};
+			const context = {
+				getInputData: () => [{ json: {} }],
+				getNodeParameter: (name: string, _index: number, fallback: unknown) =>
+					params[name] ?? fallback,
+				getCredentials: async () => ({ url: 'https://unit.invalid' }),
+				getNode: () => ({ name: 'Browserless', type: 'browserless', typeVersion: 1 }),
+				continueOnFail: () => false,
+				helpers: {
+					httpRequestWithAuthentication: async (
+						_credential: string,
+						request: IHttpRequestOptions,
+					) => {
+						requests.push(request);
+						return request.method === 'POST' ? { id: 'job_1', invalidURLs: ['bad-url'] } : response;
+					},
+				},
+			} as unknown as IExecuteFunctions;
+			const output = await browserless.execute.call(context);
+			const route = operation === 'crawl' ? '/crawl' : '/batch-scrape';
+			assert.deepEqual(
+				requests.map((r) => [r.method, r.url]),
+				[
+					['POST', `https://unit.invalid${route}`],
+					['GET', `https://unit.invalid${route}/job_1`],
+				],
+			);
+			assert.equal(requests[1].body, undefined);
+			assert.deepEqual(output[0][0], {
+				json: {
+					...response,
+					id: 'job_1',
+					invalidURLs: ['bad-url'],
+					...(operation === 'batchScrape' ? { waitTimedOut: true } : {}),
+				},
+				pairedItem: { item: 0 },
+			});
+		}),
+	);
+});
+
+test('invalid wait limits fail before starting a remote job', async () => {
+	for (const operation of ['crawl', 'batchScrape']) {
+		const { captured, output } = await runOperation(
+			operation,
+			{
+				url: 'https://example.com',
+				urls: '["https://example.com"]',
+				waitForResult: true,
+				maxWait: -1,
+			},
+			{ continueOnFail: true },
+		);
+		assert.equal(captured, undefined);
+		assert.match(String(output[0][0].json.error), /Max Wait/);
+	}
+});
+
+test('browser REST connection options stay in the query for every supported operation', async () => {
+	const connectionOptions = {
+		launch: '{"headless":false,"args":["--lang=de-DE"]}',
+		timeout: 60000,
+		profile: 'saved',
+		proxy: 'residential',
+		proxyCountry: 'DE',
+		proxyState: 'test_state',
+		proxyCity: 'Berlin',
+		proxySticky: false,
+		proxyLocaleMatch: true,
+		proxyPreset: 'px_test',
+		externalProxyServer: 'https://proxy.example.com:443',
+		verifyUpstreamCertificate: true,
+		caCertificates: 'company-ca',
+		token: 'must-not-override',
+		emulationOs: 'ios',
+	};
+	const qs = {
+		launch: connectionOptions.launch,
+		timeout: 60000,
+		profile: 'saved',
+		proxy: 'residential',
+		proxyCountry: 'DE',
+		proxyState: 'test_state',
+		proxyCity: 'Berlin',
+		proxySticky: false,
+		proxyLocaleMatch: true,
+		proxyPreset: 'px_test',
+		externalProxyServer: 'https://proxy.example.com:443',
+		verifyUpstreamCertificate: true,
+		caCertificates: 'company-ca',
+	};
+	for (const operation of [
+		'screenshot',
+		'pdf',
+		'runFunction',
+		'exportContent',
+		'performanceAudit',
+	]) {
+		const binary = ['screenshot', 'pdf', 'exportContent'].includes(operation);
+		const { captured, output } = await runOperation(
+			operation,
+			{
+				url: 'https://example.com',
+				code: 'export default async () => ({ data: "ok", type: "application/json" })',
+				connectionOptions,
+			},
+			{
+				response: binary
+					? { body: Buffer.from('test'), headers: { 'content-type': 'application/zip' } }
+					: { ok: true },
+			},
+		);
+		assert.deepEqual(captured?.qs, qs);
+		if (operation === 'runFunction') {
+			assert.equal(typeof captured?.body, 'string');
+			assert.equal(captured?.headers?.['Content-Type'], 'application/javascript');
+		} else {
+			assert.equal((captured?.body as IDataObject).profile, undefined);
+			assert.equal((captured?.body as IDataObject).launch, undefined);
+		}
+		assert.deepEqual(output[0][0].pairedItem, { item: 0 });
+		if (binary)
+			assert.equal(output[0][0].binary?.data.data, Buffer.from('test').toString('base64'));
+	}
+});
+
+test('launch options reject invalid JSON before a REST request is made', async () => {
+	for (const launch of ['{bad', '[]', 'false']) {
+		const { captured, output } = await runOperation(
+			'runFunction',
+			{ code: 'export default async () => "ok"', connectionOptions: { launch } },
+			{ continueOnFail: true },
+		);
+		assert.equal(captured, undefined);
+		assert.match(String(output[0][0].json.error), /Launch Options.*JSON/);
+	}
+});
+
+test('Unblock forwards OS/device persona and launch settings without leaking into the body', async () => {
+	const fields = {
+		emulationOs: 'macos',
+		emulatedDevice: 'macbook-air-m4',
+		screen: '1920x1080',
+		deviceScaleFactor: 1.25,
+		deviceSlot: 0,
+		profile: 'saved',
+		launch: { headless: false },
+		proxySticky: false,
+		proxyLocaleMatch: true,
+	};
+	const { captured } = await runOperation('unblock', {
+		url: 'https://example.com',
+		additionalFields: fields,
+	});
+	assert.deepEqual(captured?.qs, { ...fields, launch: '{"headless":false}' });
+	assert.deepEqual(captured?.body, { url: 'https://example.com' });
+	const mobile = await runOperation('unblock', {
+		url: 'https://example.com',
+		additionalFields: { emulationOs: 'ios', emulatedDevice: 'ipad-pro-11', deviceType: 'tablet' },
+	});
+	assert.deepEqual(mobile.captured?.qs, {
+		emulationOs: 'ios',
+		emulatedDevice: 'ipad-pro-11',
+		deviceType: 'tablet',
+	});
+});
+
+test('connection option UI is scoped to supported routes and keeps existing defaults', () => {
+	const property = browserless.description.properties.find(
+		({ name }) => name === 'connectionOptions',
+	);
+	assert.deepEqual(property?.default, {});
+	assert.deepEqual(property?.displayOptions?.show?.operation, [
+		'screenshot',
+		'pdf',
+		'runFunction',
+		'exportContent',
+		'performanceAudit',
+	]);
+	assert.equal(
+		property?.options?.some(({ name }) => name === 'emulationOs'),
+		false,
+	);
+	const unblock = browserless.description.properties.find(
+		({ name, displayOptions }) =>
+			name === 'additionalFields' && displayOptions?.show?.operation?.includes('unblock'),
+	);
+	for (const name of [
+		'emulationOs',
+		'emulatedDevice',
+		'deviceType',
+		'deviceSlot',
+		'screen',
+		'deviceScaleFactor',
+		'launch',
+		'profile',
+	])
+		assert.ok(unblock?.options?.some((field) => field.name === name));
+});
+
+test('Screenshot consent modal blocking preserves explicit false', async () => {
+	for (const blockConsentModals of [true, false]) {
+		const { captured } = await runOperation(
+			'screenshot',
+			{ url: 'https://example.com', additionalFields: { blockConsentModals } },
+			{ response: { body: Buffer.from('test'), headers: {} } },
+		);
+		assert.equal((captured?.body as IDataObject).blockConsentModals, blockConsentModals);
+		assert.deepEqual(captured?.qs, {});
+	}
 });

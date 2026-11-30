@@ -1,4 +1,4 @@
-import type { IExecuteFunctions, IHttpRequestOptions } from 'n8n-workflow';
+import type { IDataObject, IExecuteFunctions, IHttpRequestOptions } from 'n8n-workflow';
 
 interface BinaryResponse {
 	body: Buffer;
@@ -8,6 +8,7 @@ interface BinaryResponse {
 interface RequestOptions {
 	encoding?: 'arraybuffer';
 	contentType?: string;
+	qs?: IDataObject;
 }
 
 export function buildHttpRequestOptions(
@@ -19,6 +20,7 @@ export function buildHttpRequestOptions(
 	return {
 		method,
 		url,
+		...(options.qs ? { qs: options.qs } : {}),
 		...(method === 'GET' ? {} : { body }),
 		json: options.contentType ? false : !options.encoding,
 	};

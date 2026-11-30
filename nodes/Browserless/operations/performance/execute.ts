@@ -1,3 +1,4 @@
+import { getConnectionQuery } from '../../shared/connectionOptions';
 import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { browserlessApiRequest } from '../../shared/transport';
 
@@ -18,12 +19,9 @@ export async function execute(
 		},
 	};
 
-	const response = (await browserlessApiRequest.call(
-		this,
-		'POST',
-		'/chromium/performance',
-		body,
-	)) as IDataObject;
+	const response = (await browserlessApiRequest.call(this, 'POST', '/chromium/performance', body, {
+		qs: getConnectionQuery.call(this, index),
+	})) as IDataObject;
 
 	return [{ json: response, pairedItem: { item: index } }];
 }

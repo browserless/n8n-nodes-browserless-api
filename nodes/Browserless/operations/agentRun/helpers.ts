@@ -39,6 +39,9 @@ export function buildAgentRunBody(
 		if (typeof fields[key] === 'string' && fields[key].length > 0) body[key] = fields[key];
 	}
 
+	if (fields.onHumanNeeded) body.onHumanNeeded = fields.onHumanNeeded;
+	if (typeof fields.replay === 'boolean') body.replay = fields.replay;
+	if (Array.isArray(fields.formats) && fields.formats.length) body.formats = fields.formats;
 	if (fields.stealth) body.stealth = true;
 	if (fields.solveCaptchas) body.solveCaptchas = true;
 
@@ -83,18 +86,22 @@ export function waitDeadline(fields: Record<string, unknown>, startedAt: number)
 	return startedAt + timeout + WAIT_GRACE_MS;
 }
 
-export async function pollUntilTerminal(opts: {
-	get: () => Promise<AgentRunView>;
+export async function pollUntilTerminal<T extends { status: string }>(opts: {
+	get: () => Promise<T>;
+	terminalStatuses?: ReadonlySet<string>;
 	deadlineAt: number;
 	intervalMs: number;
 	now: () => number;
 	sleep: (ms: number) => Promise<void>;
-}): Promise<{ view: AgentRunView; waitTimedOut: boolean }> {
+}): Promise<{ view: T; waitTimedOut: boolean }> {
 	while (true) {
 		await opts.sleep(opts.intervalMs);
 		const view = await opts.get();
 
-		if (TERMINAL_RUN_STATUSES.has(view.status)) {
+		if (
+			(opts.terminalStatuses ?? TERMINAL_RUN_STATUSES).has(view.status) ||
+			view.status === 'needs_human'
+		) {
 			return { view, waitTimedOut: false };
 		}
 		if (opts.now() >= opts.deadlineAt) {

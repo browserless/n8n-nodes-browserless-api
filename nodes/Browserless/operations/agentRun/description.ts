@@ -40,11 +40,34 @@ export const agentRunFields: INodeProperties[] = [
 				description: 'Comma-separated list of domains the agent may navigate to',
 			},
 			{
+				displayName: 'Formats',
+				name: 'formats',
+				type: 'multiOptions',
+				default: [],
+				options: [
+					{ name: 'HTML', value: 'html' },
+					{ name: 'Links', value: 'links' },
+					{ name: 'Markdown', value: 'markdown' },
+					{ name: 'Screenshot', value: 'screenshot' },
+				],
+			},
+			{
 				displayName: 'Max Steps',
 				name: 'maxSteps',
 				type: 'number',
-				default: 30,
-				description: 'Maximum number of browser actions the agent may take, up to 60',
+				default: 60,
+				typeOptions: { minValue: 1, maxValue: 90 },
+				description: 'Maximum number of browser actions the agent may take, up to 90',
+			},
+			{
+				displayName: 'On Human Needed',
+				name: 'onHumanNeeded',
+				type: 'options',
+				default: 'fail',
+				options: [
+					{ name: 'Fail', value: 'fail' },
+					{ name: 'Pause', value: 'pause' },
+				],
 			},
 			{
 				displayName: 'Profile',
@@ -72,6 +95,13 @@ export const agentRunFields: INodeProperties[] = [
 				default: '',
 				placeholder: 'e.g. US',
 				description: 'Two-letter country code for the proxy exit',
+			},
+			{
+				displayName: 'Replay',
+				name: 'replay',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to record the run for session replay',
 			},
 			{
 				displayName: 'Response Schema',
@@ -116,6 +146,7 @@ export const agentRunFields: INodeProperties[] = [
 				type: 'multiOptions',
 				options: [
 					{ name: 'Failed', value: 'failed' },
+					{ name: 'Needs Human', value: 'needs_human' },
 					{ name: 'Succeeded', value: 'succeeded' },
 				],
 				default: [],

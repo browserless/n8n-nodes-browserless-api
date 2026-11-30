@@ -1,3 +1,4 @@
+import { getConnectionQuery } from '../../shared/connectionOptions';
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { browserlessApiRequest, type BinaryResponse } from '../../shared/transport';
 import { parseJsonObject } from '../../shared/utils';
@@ -43,6 +44,7 @@ export async function execute(
 
 	const response = (await browserlessApiRequest.call(this, 'POST', '/chromium/export', body, {
 		encoding: 'arraybuffer',
+		qs: getConnectionQuery.call(this, index),
 	})) as BinaryResponse;
 
 	const contentType = response.headers?.['content-type'] || 'application/octet-stream';

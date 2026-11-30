@@ -14,6 +14,13 @@ export const screenshotFields: INodeProperties[] = [
 		},
 		options: [
 			{
+				displayName: 'Block Consent Modals',
+				name: 'blockConsentModals',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to block cookie consent dialogs',
+			},
+			{
 				displayName: 'Capture Beyond Viewport',
 				name: 'captureBeyondViewport',
 				type: 'boolean',

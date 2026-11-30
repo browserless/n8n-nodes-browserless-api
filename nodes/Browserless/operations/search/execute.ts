@@ -47,6 +47,8 @@ export async function execute(
 		body.scrapeOptions = scrapeOptions;
 	}
 
+	if (additionalFields.proxy) body.proxy = additionalFields.proxy;
+
 	const response = (await browserlessApiRequest.call(this, 'POST', '/search', body)) as IDataObject;
 
 	return [{ json: response, pairedItem: { item: index } }];
