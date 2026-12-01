@@ -35,6 +35,8 @@ export async function execute(
 		body.location = location;
 	}
 
+	if (additionalFields.proxy) body.proxy = additionalFields.proxy;
+
 	const response = (await browserlessApiRequest.call(this, 'POST', '/map', body)) as IDataObject;
 
 	return [{ json: response, pairedItem: { item: index } }];

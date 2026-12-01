@@ -59,6 +59,16 @@ export const mapFields: INodeProperties[] = [
 				description: 'Comma-separated language codes for geo-targeted URL discovery',
 			},
 			{
+				displayName: 'Proxy',
+				name: 'proxy',
+				type: 'options',
+				default: 'residential',
+				options: [
+					{ name: 'Datacenter', value: 'datacenter' },
+					{ name: 'Residential', value: 'residential' },
+				],
+			},
+			{
 				displayName: 'Search',
 				name: 'search',
 				type: 'string',

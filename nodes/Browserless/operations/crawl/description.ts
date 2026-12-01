@@ -80,6 +80,13 @@ export const crawlFields: INodeProperties[] = [
 				description: 'Maximum number of retries per page',
 			},
 			{
+				displayName: 'Profile',
+				name: 'profile',
+				type: 'string',
+				default: '',
+				description: 'Name of a saved authentication profile',
+			},
+			{
 				displayName: 'Scrape Exclude Tags',
 				name: 'scrapeExcludeTags',
 				type: 'string',
@@ -95,6 +102,7 @@ export const crawlFields: INodeProperties[] = [
 					{ name: 'HTML', value: 'html' },
 					{ name: 'Markdown', value: 'markdown' },
 					{ name: 'Plain Text', value: 'rawText' },
+					{ name: 'Raw Text', value: 'rawText' },
 				],
 				default: ['markdown'],
 				description: 'The output formats for crawled pages',
@@ -121,6 +129,16 @@ export const crawlFields: INodeProperties[] = [
 				type: 'boolean',
 				default: true,
 				description: 'Whether to extract only the main content of each page',
+			},
+			{
+				displayName: 'Scrape Proxy',
+				name: 'scrapeProxy',
+				type: 'options',
+				default: 'residential',
+				options: [
+					{ name: 'Datacenter', value: 'datacenter' },
+					{ name: 'Residential', value: 'residential' },
+				],
 			},
 			{
 				displayName: 'Scrape Timeout',

@@ -73,6 +73,16 @@ export const searchFields: INodeProperties[] = [
 				description: 'Location to localize search results',
 			},
 			{
+				displayName: 'Proxy',
+				name: 'proxy',
+				type: 'options',
+				default: 'residential',
+				options: [
+					{ name: 'Datacenter', value: 'datacenter' },
+					{ name: 'Residential', value: 'residential' },
+				],
+			},
+			{
 				displayName: 'Scrape Exclude Tags',
 				name: 'scrapeExcludeTags',
 				type: 'string',

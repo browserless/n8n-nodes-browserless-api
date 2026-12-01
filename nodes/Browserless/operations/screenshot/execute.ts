@@ -1,3 +1,4 @@
+import { getConnectionQuery } from '../../shared/connectionOptions';
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { browserlessApiRequest, type BinaryResponse } from '../../shared/transport';
 import { buildRequestOptions } from '../../shared/descriptions';
@@ -46,12 +47,16 @@ export async function execute(
 		...buildRequestOptions(options),
 	};
 
+	if (additionalFields.blockConsentModals !== undefined)
+		body.blockConsentModals = additionalFields.blockConsentModals;
+
 	if (additionalFields.selector) {
 		body.selector = additionalFields.selector;
 	}
 
 	const response = (await browserlessApiRequest.call(this, 'POST', '/chromium/screenshot', body, {
 		encoding: 'arraybuffer',
+		qs: getConnectionQuery.call(this, index),
 	})) as BinaryResponse;
 
 	const mimeType = MIME_TYPES[imageType] || 'image/png';

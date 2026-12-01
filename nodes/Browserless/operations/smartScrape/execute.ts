@@ -1,7 +1,7 @@
 import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { browserlessApiRequest } from '../../shared/transport';
-import { buildRequestOptions } from '../../shared/descriptions';
+import { parseJsonArray, parseJsonObject } from '../../shared/utils';
 
 const MAX_SELECTORS = 100;
 
@@ -70,8 +70,33 @@ export async function execute(
 	const body: Record<string, unknown> = {
 		url,
 		formats,
-		...buildRequestOptions(options),
 	};
+
+	// Translate supported legacy fields; never send Puppeteer-only keys to this route.
+	if (options.waitForTimeout !== undefined) body.waitFor = options.waitForTimeout;
+	if (options.blockAds !== undefined) body.blockAds = options.blockAds;
+	const legacyHeaders = parseJsonObject(options.setExtraHTTPHeaders, 'Extra HTTP Headers');
+	if (legacyHeaders) body.headers = legacyHeaders;
+	for (const key of ['proxy', 'waitFor', 'blockAds', 'maxAge', 'storeInCache', 'strategyCache']) {
+		if (additionalFields[key] !== undefined) body[key] = additionalFields[key];
+	}
+	for (const key of [
+		'jsonOptions',
+		'changeTrackingOptions',
+		'screenshotOptions',
+		'headers',
+		'location',
+	]) {
+		const value = parseJsonObject(additionalFields[key], key);
+		if (value) body[key] = value;
+	}
+	const actions = parseJsonArray(additionalFields.actions, 'Actions');
+	if (actions) body.actions = actions;
+	const qs: IDataObject = {};
+	for (const key of ['profile', 'timeout', 'emulationOs', 'deviceType', 'emulatedDevice']) {
+		if (additionalFields[key] !== undefined && additionalFields[key] !== '')
+			qs[key] = additionalFields[key] as string | number;
+	}
 
 	if (additionalFields.onlyMainContent !== undefined) {
 		body.onlyMainContent = additionalFields.onlyMainContent;
@@ -79,12 +104,9 @@ export async function execute(
 	if (selectors.includeTags.length) body.includeTags = selectors.includeTags;
 	if (selectors.excludeTags.length) body.excludeTags = selectors.excludeTags;
 
-	const response = (await browserlessApiRequest.call(
-		this,
-		'POST',
-		'/smart-scrape',
-		body,
-	)) as IDataObject;
+	const response = (await browserlessApiRequest.call(this, 'POST', '/smart-scrape', body, {
+		qs,
+	})) as IDataObject;
 
 	return [{ json: response, pairedItem: { item: index } }];
 }

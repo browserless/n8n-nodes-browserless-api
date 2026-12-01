@@ -1,6 +1,6 @@
-import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
-import { browserlessApiRequest } from '../../shared/transport';
+import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { parseJsonObject, splitList } from '../../shared/utils';
+import { submitJob } from '../jobs/execute';
 
 export async function execute(
 	this: IExecuteFunctions,
@@ -39,6 +39,7 @@ export async function execute(
 	if (additionalFields.scrapeWaitFor) scrapeOptions.waitFor = additionalFields.scrapeWaitFor;
 	if (additionalFields.scrapeTimeout) scrapeOptions.timeout = additionalFields.scrapeTimeout;
 
+	if (additionalFields.scrapeProxy) scrapeOptions.proxy = additionalFields.scrapeProxy;
 	const includeTags = splitList(additionalFields.scrapeIncludeTags);
 	if (includeTags.length > 0) scrapeOptions.includeTags = includeTags;
 	const excludeTags = splitList(additionalFields.scrapeExcludeTags);
@@ -59,7 +60,13 @@ export async function execute(
 		body.webhook = webhook;
 	}
 
-	const response = (await browserlessApiRequest.call(this, 'POST', '/crawl', body)) as IDataObject;
+	const result = await submitJob.call(
+		this,
+		index,
+		'/crawl',
+		body,
+		additionalFields.profile ? { profile: additionalFields.profile as string } : {},
+	);
 
-	return [{ json: response, pairedItem: { item: index } }];
+	return [{ json: result, pairedItem: { item: index } }];
 }
