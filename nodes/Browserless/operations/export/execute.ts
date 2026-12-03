@@ -39,7 +39,7 @@ export async function execute(
 	}
 
 	// Headers
-	const headers = parseJsonObject(additionalFields.headers, 'Headers');
+	const headers = parseJsonObject(this.getNode(), additionalFields.headers, 'Headers');
 	if (headers) body.headers = headers;
 
 	const response = (await browserlessApiRequest.call(this, 'POST', '/chromium/export', body, {

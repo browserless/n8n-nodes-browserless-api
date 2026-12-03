@@ -43,6 +43,9 @@ jobs:
         run: npm test
       - name: Run build
         run: npm run build
+
+      - name: Scan community package
+        run: npm run scan
       # Dependency and build scripts run without OIDC or the npm publishing token.
       # The existing prepublishOnly hook remains disabled, as before this split.
       - name: Pack npm package

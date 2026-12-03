@@ -1,11 +1,19 @@
+import { NodeOperationError } from 'n8n-workflow';
 import { getConnectionQuery } from '../../shared/connectionOptions';
-import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
+import type { INode, IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { browserlessApiRequest } from '../../shared/transport';
 import { parseJsonObject } from '../../shared/utils';
 
-export function buildFunctionRequestBody(code: string, context: Record<string, unknown>): string {
+export function buildFunctionRequestBody(
+	node: INode,
+	code: string,
+	context: Record<string, unknown>,
+): string {
 	if (!/\bexport\s+default\b/.test(code)) {
-		throw new Error('Browserless Function code must include an export default function');
+		throw new NodeOperationError(
+			node,
+			'Browserless Function code must include an export default function',
+		);
 	}
 
 	const contextLiteral = JSON.stringify(context).replace(/</g, '\\u003c');
@@ -29,9 +37,9 @@ export async function execute(
 	const code = this.getNodeParameter('code', index) as string;
 	const contextStr = this.getNodeParameter('context', index, '{}') as string;
 
-	const context = parseJsonObject(contextStr, 'Context') ?? {};
+	const context = parseJsonObject(this.getNode(), contextStr, 'Context') ?? {};
 
-	const body = buildFunctionRequestBody(code, context);
+	const body = buildFunctionRequestBody(this.getNode(), code, context);
 
 	const response = (await browserlessApiRequest.call(this, 'POST', '/function', body, {
 		contentType: 'application/javascript',

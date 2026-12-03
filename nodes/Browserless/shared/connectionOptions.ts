@@ -1,4 +1,4 @@
-import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
+import type { INode, IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
 import { parseJsonObject } from './utils';
 
 export const connectionOptions: INodeProperties = {
@@ -122,7 +122,7 @@ export const connectionOptions: INodeProperties = {
 	],
 };
 
-export function buildConnectionQuery(fields: IDataObject): IDataObject {
+export function buildConnectionQuery(node: INode, fields: IDataObject): IDataObject {
 	const qs: IDataObject = {};
 	for (const key of [
 		'profile',
@@ -140,11 +140,14 @@ export function buildConnectionQuery(fields: IDataObject): IDataObject {
 	]) {
 		if (fields[key] !== undefined && fields[key] !== '') qs[key] = fields[key];
 	}
-	const launch = parseJsonObject(fields.launch, 'Launch Options');
+	const launch = parseJsonObject(node, fields.launch, 'Launch Options');
 	if (launch) qs.launch = JSON.stringify(launch);
 	return qs;
 }
 
 export function getConnectionQuery(this: IExecuteFunctions, index: number): IDataObject {
-	return buildConnectionQuery(this.getNodeParameter('connectionOptions', index, {}) as IDataObject);
+	return buildConnectionQuery(
+		this.getNode(),
+		this.getNodeParameter('connectionOptions', index, {}) as IDataObject,
+	);
 }

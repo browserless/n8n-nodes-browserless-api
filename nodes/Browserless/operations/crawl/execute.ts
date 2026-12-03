@@ -44,7 +44,7 @@ export async function execute(
 	if (includeTags.length > 0) scrapeOptions.includeTags = includeTags;
 	const excludeTags = splitList(additionalFields.scrapeExcludeTags);
 	if (excludeTags.length > 0) scrapeOptions.excludeTags = excludeTags;
-	const headers = parseJsonObject(additionalFields.scrapeHeaders, 'Scrape Headers');
+	const headers = parseJsonObject(this.getNode(), additionalFields.scrapeHeaders, 'Scrape Headers');
 	if (headers) scrapeOptions.headers = headers;
 
 	if (Object.keys(scrapeOptions).length > 0) body.scrapeOptions = scrapeOptions;
