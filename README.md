@@ -93,7 +93,9 @@ For self-hosted Browserless instances, change the base URL to your instance addr
 
 ## Development checks
 
-Run `npm ci`, `npm run lint`, `npm test`, `npm run build`, and `npm run scan` before releasing.
+Run `npm ci --ignore-scripts`, `npm run lint`, `npm test`, `npm run build`, and `npm run scan` before releasing.
+Dependency lifecycle scripts are unnecessary for the build; disabling them also
+avoids the scanner dependency's pnpm-only install hook.
 Lint also runs with inline suppressions disabled for production source, matching
 the community review's stricter handling of lint directives. Regression tests
 check version-1 parameter loading, version-2 resource forms, and native n8n errors.

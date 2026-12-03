@@ -400,6 +400,9 @@ export class Browserless implements INodeType {
 							? new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i })
 							: new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
 
+				// Native helper errors do not yet know which input item failed.
+				nodeError.context.itemIndex ??= i;
+
 				if (this.continueOnFail()) {
 					const json: IDataObject = { error: nodeError.message };
 					if (nodeError.description) json.description = nodeError.description;

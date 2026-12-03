@@ -1528,3 +1528,37 @@ test('all 22 operations make identical requests and outputs in old and new workf
 		assert.deepEqual(modern, legacy, option.value);
 	}
 });
+
+test('native validation errors identify later input items and preserve explicit indexes', async () => {
+	for (const explicitIndex of [undefined, 0, 7]) {
+		const existing =
+			explicitIndex === undefined
+				? undefined
+				: new NodeOperationError(testNode, 'Existing failure', { itemIndex: explicitIndex });
+		const context = {
+			getInputData: () => [{ json: {} }, { json: {} }],
+			getNodeParameter: (name: string, index: number, fallback: unknown) =>
+				({
+					operation: 'smartScrape',
+					url: 'https://example.com',
+					additionalFields: { headers: index === 1 && !existing ? '{bad' : '{}' },
+				})[name] ?? fallback,
+			getNode: () => testNode,
+			getCredentials: async () => ({ url: 'https://unit.invalid' }),
+			continueOnFail: () => false,
+			helpers: {
+				httpRequestWithAuthentication: async () => {
+					if (existing) throw existing;
+					return {};
+				},
+			},
+		} as unknown as IExecuteFunctions;
+		await assert.rejects(browserless.execute.call(context), (error: unknown) => {
+			assert.ok(error instanceof NodeOperationError);
+			assert.equal(error.context.itemIndex, explicitIndex ?? 1);
+			assert.equal(error.node, testNode);
+			if (existing) assert.equal(error, existing);
+			return true;
+		});
+	}
+});
