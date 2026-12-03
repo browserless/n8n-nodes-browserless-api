@@ -9,23 +9,14 @@ import type {
 	IHttpRequestOptions,
 	INodeExecutionData,
 	INodeProperties,
+	INode,
 } from 'n8n-workflow';
 
 import { BrowserlessApi } from '../credentials/BrowserlessApi.credentials.ts';
 import { agentRunFields } from '../nodes/Browserless/operations/agentRun/description.ts';
 import { smartScrapeFields } from '../nodes/Browserless/operations/smartScrape/description.ts';
-import {
-	buildAgentRunBody,
-	DEFAULT_TIMEOUT_MS,
-	POLL_INTERVAL_MS,
-	pollUntilTerminal,
-	TERMINAL_RUN_STATUSES,
-	waitDeadline,
-	WAIT_GRACE_MS,
-	type AgentRunView,
-} from '../nodes/Browserless/operations/agentRun/helpers.ts';
+import type { AgentRunView } from '../nodes/Browserless/operations/agentRun/helpers.ts';
 import { buildHttpRequestOptions } from '../nodes/Browserless/shared/transport.ts';
-import { parseJsonArray, parseJsonObject, splitList } from '../nodes/Browserless/shared/utils.ts';
 
 const require = createRequire(import.meta.url);
 const typescript = require('typescript') as typeof import('typescript');
@@ -47,6 +38,28 @@ require.extensions['.ts'] = (module, filename) => {
 const { Browserless } =
 	require('../nodes/Browserless/Browserless.node.ts') as typeof import('../nodes/Browserless/Browserless.node.ts');
 
+const {
+	buildAgentRunBody,
+	DEFAULT_TIMEOUT_MS,
+	POLL_INTERVAL_MS,
+	pollUntilTerminal,
+	TERMINAL_RUN_STATUSES,
+	waitDeadline,
+	WAIT_GRACE_MS,
+} =
+	require('../nodes/Browserless/operations/agentRun/helpers.ts') as typeof import('../nodes/Browserless/operations/agentRun/helpers.ts');
+const { parseJsonArray, parseJsonObject, splitList } =
+	require('../nodes/Browserless/shared/utils.ts') as typeof import('../nodes/Browserless/shared/utils.ts');
+
+const testNode: INode = {
+	id: 'test',
+	name: 'Browserless',
+	type: 'browserless',
+	typeVersion: 1,
+	position: [0, 0],
+	parameters: {},
+};
+
 const query = 'Open example.com and report its heading';
 
 function view(status: string, overrides: Partial<AgentRunView> = {}): AgentRunView {
@@ -65,11 +78,11 @@ function view(status: string, overrides: Partial<AgentRunView> = {}): AgentRunVi
 }
 
 test('U1 builds exactly the required query', () => {
-	assert.deepEqual(buildAgentRunBody(query, {}), { query });
+	assert.deepEqual(buildAgentRunBody(testNode, query, {}), { query });
 });
 
 test('U2 includes numeric timeout and maxSteps unchanged', () => {
-	assert.deepEqual(buildAgentRunBody(query, { timeout: 60000, maxSteps: 5 }), {
+	assert.deepEqual(buildAgentRunBody(testNode, query, { timeout: 60000, maxSteps: 5 }), {
 		query,
 		timeout: 60000,
 		maxSteps: 5,
@@ -77,21 +90,24 @@ test('U2 includes numeric timeout and maxSteps unchanged', () => {
 });
 
 test('U3 omits undefined timeout and maxSteps', () => {
-	assert.deepEqual(buildAgentRunBody(query, { timeout: undefined, maxSteps: undefined }), {
-		query,
-	});
+	assert.deepEqual(
+		buildAgentRunBody(testNode, query, { timeout: undefined, maxSteps: undefined }),
+		{
+			query,
+		},
+	);
 });
 
 test('U4 omits empty string settings', () => {
 	assert.deepEqual(
-		buildAgentRunBody(query, { startUrl: '', profile: '', proxy: '', proxyCountry: '' }),
+		buildAgentRunBody(testNode, query, { startUrl: '', profile: '', proxy: '', proxyCountry: '' }),
 		{ query },
 	);
 });
 
 test('U5 includes non-empty string settings', () => {
 	assert.deepEqual(
-		buildAgentRunBody(query, {
+		buildAgentRunBody(testNode, query, {
 			startUrl: 'https://x.com',
 			profile: 'p',
 			proxy: 'residential',
@@ -108,11 +124,13 @@ test('U5 includes non-empty string settings', () => {
 });
 
 test('U6 omits false boolean settings', () => {
-	assert.deepEqual(buildAgentRunBody(query, { stealth: false, solveCaptchas: false }), { query });
+	assert.deepEqual(buildAgentRunBody(testNode, query, { stealth: false, solveCaptchas: false }), {
+		query,
+	});
 });
 
 test('U7 includes true boolean settings', () => {
-	assert.deepEqual(buildAgentRunBody(query, { stealth: true, solveCaptchas: true }), {
+	assert.deepEqual(buildAgentRunBody(testNode, query, { stealth: true, solveCaptchas: true }), {
 		query,
 		stealth: true,
 		solveCaptchas: true,
@@ -120,22 +138,22 @@ test('U7 includes true boolean settings', () => {
 });
 
 test('U8 trims allowed domains and drops empty entries', () => {
-	assert.deepEqual(buildAgentRunBody(query, { allowedDomains: ' a.com , b.com ,, ' }), {
+	assert.deepEqual(buildAgentRunBody(testNode, query, { allowedDomains: ' a.com , b.com ,, ' }), {
 		query,
 		allowedDomains: ['a.com', 'b.com'],
 	});
 });
 
 test('U9 omits an empty allowed-domain list', () => {
-	assert.deepEqual(buildAgentRunBody(query, { allowedDomains: ' , ' }), { query });
+	assert.deepEqual(buildAgentRunBody(testNode, query, { allowedDomains: ' , ' }), { query });
 });
 
 test('U10 omits an empty response schema', () => {
-	assert.deepEqual(buildAgentRunBody(query, { responseSchema: '{}' }), { query });
+	assert.deepEqual(buildAgentRunBody(testNode, query, { responseSchema: '{}' }), { query });
 });
 
 test('U11 parses an object response schema', () => {
-	assert.deepEqual(buildAgentRunBody(query, { responseSchema: '{"type":"object"}' }), {
+	assert.deepEqual(buildAgentRunBody(testNode, query, { responseSchema: '{"type":"object"}' }), {
 		query,
 		responseSchema: { type: 'object' },
 	});
@@ -148,12 +166,15 @@ for (const [name, schema] of [
 	['supplement null', 'null'],
 ]) {
 	test(`${name} response schema throws a clear error`, () => {
-		assert.throws(() => buildAgentRunBody(query, { responseSchema: schema }), /Response Schema/);
+		assert.throws(
+			() => buildAgentRunBody(testNode, query, { responseSchema: schema }),
+			/Response Schema/,
+		);
 	});
 }
 
 test('U15 builds a webhook without empty events', () => {
-	assert.deepEqual(buildAgentRunBody(query, { webhookUrl: 'https://h/w' }), {
+	assert.deepEqual(buildAgentRunBody(testNode, query, { webhookUrl: 'https://h/w' }), {
 		query,
 		webhook: { url: 'https://h/w' },
 	});
@@ -161,17 +182,17 @@ test('U15 builds a webhook without empty events', () => {
 
 test('U16 builds a webhook with events', () => {
 	assert.deepEqual(
-		buildAgentRunBody(query, { webhookUrl: 'https://h/w', webhookEvents: ['failed'] }),
+		buildAgentRunBody(testNode, query, { webhookUrl: 'https://h/w', webhookEvents: ['failed'] }),
 		{ query, webhook: { url: 'https://h/w', events: ['failed'] } },
 	);
 });
 
 test('U17 omits webhook events when there is no URL', () => {
-	assert.deepEqual(buildAgentRunBody(query, { webhookEvents: ['failed'] }), { query });
+	assert.deepEqual(buildAgentRunBody(testNode, query, { webhookEvents: ['failed'] }), { query });
 });
 
 test('U18 never sends waitForResult', () => {
-	assert.deepEqual(buildAgentRunBody(query, { waitForResult: true }), { query });
+	assert.deepEqual(buildAgentRunBody(testNode, query, { waitForResult: true }), { query });
 });
 
 test('U19 computes the default wait deadline', () => {
@@ -293,7 +314,9 @@ test('U28 POST request options preserve their body and JSON mode', () => {
 });
 
 const browserless = new Browserless();
-const operationProperty = browserless.description.properties[0];
+const operationProperty = browserless.description.properties.find(
+	(property) => property.name === 'operation',
+)!;
 const operations = (operationProperty.options ?? []) as Array<{
 	name: string;
 	value: string;
@@ -677,7 +700,12 @@ test('T12 Conflicts use the tidied lists', async () => {
 async function runOperation(
 	operation: string,
 	parameters: Record<string, unknown>,
-	options: { continueOnFail?: boolean; response?: unknown; reject?: unknown } = {},
+	options: {
+		continueOnFail?: boolean;
+		response?: unknown;
+		reject?: unknown;
+		typeVersion?: number;
+	} = {},
 ): Promise<{ captured: IHttpRequestOptions | undefined; output: INodeExecutionData[][] }> {
 	let captured: IHttpRequestOptions | undefined;
 	const context = {
@@ -688,7 +716,11 @@ async function runOperation(
 			return fallback;
 		},
 		getCredentials: async () => ({ url: 'https://unit.invalid', token: 'redacted' }),
-		getNode: () => ({ name: 'Browserless', type: 'browserless', typeVersion: 1 }),
+		getNode: () => ({
+			name: 'Browserless',
+			type: 'browserless',
+			typeVersion: options.typeVersion ?? 1,
+		}),
 		continueOnFail: () => options.continueOnFail ?? false,
 		helpers: {
 			prepareBinaryData: async (data: Buffer, fileName: string, mimeType: string) => ({
@@ -716,15 +748,15 @@ test('L1 splitList trims entries, drops empties and accepts lists', () => {
 });
 
 test('L2 JSON helpers parse, skip empties and reject invalid input', () => {
-	assert.deepEqual(parseJsonObject('{"a":"1"}', 'Headers'), { a: '1' });
-	assert.equal(parseJsonObject('{}', 'Headers'), undefined);
-	assert.equal(parseJsonObject('', 'Headers'), undefined);
-	assert.deepEqual(parseJsonObject({ a: '1' }, 'Headers'), { a: '1' });
-	assert.throws(() => parseJsonObject('{bad', 'Headers'), /Headers must be valid JSON/);
-	assert.throws(() => parseJsonObject('[1]', 'Headers'), /Headers must be a JSON object/);
-	assert.deepEqual(parseJsonArray('[{"name":"a"}]', 'Cookies'), [{ name: 'a' }]);
-	assert.equal(parseJsonArray('[]', 'Cookies'), undefined);
-	assert.throws(() => parseJsonArray('{}', 'Cookies'), /Cookies must be a JSON array/);
+	assert.deepEqual(parseJsonObject(testNode, '{"a":"1"}', 'Headers'), { a: '1' });
+	assert.equal(parseJsonObject(testNode, '{}', 'Headers'), undefined);
+	assert.equal(parseJsonObject(testNode, '', 'Headers'), undefined);
+	assert.deepEqual(parseJsonObject(testNode, { a: '1' }, 'Headers'), { a: '1' });
+	assert.throws(() => parseJsonObject(testNode, '{bad', 'Headers'), /Headers must be valid JSON/);
+	assert.throws(() => parseJsonObject(testNode, '[1]', 'Headers'), /Headers must be a JSON object/);
+	assert.deepEqual(parseJsonArray(testNode, '[{"name":"a"}]', 'Cookies'), [{ name: 'a' }]);
+	assert.equal(parseJsonArray(testNode, '[]', 'Cookies'), undefined);
+	assert.throws(() => parseJsonArray(testNode, '{}', 'Cookies'), /Cookies must be a JSON array/);
 });
 
 test('M1 Crawl sends false for main content', async () => {
@@ -1154,7 +1186,11 @@ test('Crawl and Batch Scrape submit then poll without losing job ID or paginatio
 				getNodeParameter: (name: string, _index: number, fallback: unknown) =>
 					params[name] ?? fallback,
 				getCredentials: async () => ({ url: 'https://unit.invalid' }),
-				getNode: () => ({ name: 'Browserless', type: 'browserless', typeVersion: 1 }),
+				getNode: () => ({
+					name: 'Browserless',
+					type: 'browserless',
+					typeVersion: 1,
+				}),
 				continueOnFail: () => false,
 				helpers: {
 					httpRequestWithAuthentication: async (
@@ -1368,4 +1404,161 @@ test('Unblock excludes query parameters outside its REST contract', async () => 
 			fields?.options?.some((field) => field.name === name),
 			false,
 		);
+});
+
+const { NodeHelpers, NodeOperationError } =
+	require('n8n-workflow') as typeof import('n8n-workflow');
+
+test('resource forms preserve every v1 operation and expose each once in v2', () => {
+	const description = browserless.description;
+	const properties = description.properties;
+	assert.deepEqual(description.version, [1, 2]);
+	const resource = properties.find(({ name }) => name === 'resource')!;
+	assert.equal(NodeHelpers.displayParameter({}, resource, { typeVersion: 1 }, description), false);
+	assert.equal(NodeHelpers.displayParameter({}, resource, { typeVersion: 2 }, description), true);
+	const grouped = properties.filter(
+		(property) => property.name === 'operation' && property !== operationProperty,
+	);
+	assert.equal(grouped.length, 7);
+	const groupedIds = grouped.flatMap((property) =>
+		(property.options as typeof operations).map(({ value }) => value),
+	);
+	assert.deepEqual([...groupedIds].sort(), operations.map(({ value }) => value).sort());
+	for (const option of operations) {
+		const group = grouped.find((property) =>
+			(property.options as typeof operations).some(({ value }) => value === option.value),
+		)!;
+		const resourceValue = group.displayOptions!.show!.resource![0] as string;
+		const legacyParameters = {
+			operation: option.value,
+			url: 'https://example.com',
+			query: 'test',
+			waitForResult: false,
+		};
+		const modernParameters = { ...legacyParameters, resource: resourceValue };
+		const visible = (parameters: typeof legacyParameters, version: number) =>
+			properties.filter((property) =>
+				NodeHelpers.displayParameter(parameters, property, { typeVersion: version }, description),
+			);
+		assert.deepEqual(
+			visible(legacyParameters, 1).filter(({ name }) => name === 'operation'),
+			[operationProperty],
+		);
+		assert.deepEqual(
+			visible(modernParameters, 2).filter(({ name }) => name === 'operation'),
+			[group],
+		);
+		assert.deepEqual(
+			visible(legacyParameters, 1).filter(({ name }) => !['resource', 'operation'].includes(name)),
+			visible(modernParameters, 2).filter(({ name }) => !['resource', 'operation'].includes(name)),
+		);
+		// Use n8n's parameter loader: saving an old node must not reset its operation.
+		const loaded = NodeHelpers.getNodeParameters(
+			properties,
+			legacyParameters,
+			true,
+			false,
+			{ typeVersion: 1 },
+			description,
+		)!;
+		assert.equal(loaded.operation, option.value);
+		assert.equal(loaded.resource, undefined);
+		const loadedModern = NodeHelpers.getNodeParameters(
+			properties,
+			modernParameters,
+			true,
+			false,
+			{ typeVersion: 2 },
+			description,
+		)!;
+		assert.equal(loadedModern.operation, option.value);
+		assert.equal(loadedModern.resource, resourceValue);
+	}
+});
+
+test('validation helpers throw native errors with the actual node attached', () => {
+	for (const validate of [
+		() => parseJsonObject(testNode, '{bad', 'Headers'),
+		() => parseJsonObject(testNode, '[]', 'Headers'),
+		() => parseJsonArray(testNode, '{}', 'Cookies'),
+		() => buildAgentRunBody(testNode, query, { responseSchema: '{bad' }),
+		() => buildAgentRunBody(testNode, query, { responseSchema: 'null' }),
+	]) {
+		assert.throws(validate, (error: unknown) => {
+			assert.ok(error instanceof NodeOperationError);
+			assert.equal(error.node, testNode);
+			return true;
+		});
+	}
+});
+
+test('all 22 operations make identical requests and outputs in old and new workflows', async () => {
+	const parameters = {
+		url: 'https://example.com',
+		query: 'example',
+		urls: '["https://example.com"]',
+		jobId: 'job/test',
+		scraper: 'example',
+		scraperApi: 'details',
+		code: 'export default async function () { return {}; }',
+		context: '{"value":42}',
+		waitForResult: false,
+		additionalFields: {},
+		options: {},
+		connectionOptions: {},
+	};
+	for (const option of operations) {
+		const group = browserless.description.properties.find(
+			(property) =>
+				property.name === 'operation' &&
+				property.displayOptions?.show?.resource &&
+				(property.options as typeof operations).some(({ value }) => value === option.value),
+		)!;
+		const resource = group.displayOptions!.show!.resource![0];
+		const response = ['screenshot', 'pdf', 'exportContent'].includes(option.value)
+			? { body: Buffer.from('fixture'), headers: { 'content-type': 'text/plain' } }
+			: { id: 'job_test', status: 'completed', data: [] };
+		const legacy = await runOperation(option.value, parameters, { response, typeVersion: 1 });
+		const modern = await runOperation(
+			option.value,
+			{ ...parameters, resource },
+			{ response, typeVersion: 2 },
+		);
+		assert.ok(legacy.captured, option.value);
+		assert.deepEqual(modern, legacy, option.value);
+	}
+});
+
+test('native validation errors identify later input items and preserve explicit indexes', async () => {
+	for (const explicitIndex of [undefined, 0, 7]) {
+		const existing =
+			explicitIndex === undefined
+				? undefined
+				: new NodeOperationError(testNode, 'Existing failure', { itemIndex: explicitIndex });
+		const context = {
+			getInputData: () => [{ json: {} }, { json: {} }],
+			getNodeParameter: (name: string, index: number, fallback: unknown) =>
+				({
+					operation: 'smartScrape',
+					url: 'https://example.com',
+					additionalFields: { headers: index === 1 && !existing ? '{bad' : '{}' },
+				})[name] ?? fallback,
+			getNode: () => testNode,
+			getCredentials: async () => ({ url: 'https://unit.invalid' }),
+			continueOnFail: () => false,
+			helpers: {
+				httpRequestWithAuthentication: async () => {
+					if (existing) throw existing;
+					return {};
+				},
+			},
+		} as unknown as IExecuteFunctions;
+		await assert.rejects(browserless.execute.call(context), (error: unknown) => {
+			assert.ok(error instanceof NodeOperationError);
+			assert.equal(error.context.itemIndex, explicitIndex ?? 1);
+			assert.equal(error.node, testNode);
+			if (existing) assert.equal(error, existing);
+			return true;
+		});
+	}
 });

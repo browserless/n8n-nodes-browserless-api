@@ -20,7 +20,7 @@ export async function execute(
 		string,
 		unknown
 	>;
-	const body = buildAgentRunBody(query, additionalFields);
+	const body = buildAgentRunBody(this.getNode(), query, additionalFields);
 	const created = (await browserlessApiRequest.call(
 		this,
 		'POST',

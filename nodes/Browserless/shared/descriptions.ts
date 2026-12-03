@@ -1,4 +1,4 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { INode, INodeProperties } from 'n8n-workflow';
 import { parseJsonArray, parseJsonObject, splitList } from './utils';
 
 /** Shared URL field used by most operations */
@@ -222,7 +222,10 @@ export function getWaitOptions(operations: string[]): INodeProperties {
 }
 
 /** Build the full request body from the shared options collection */
-export function buildRequestOptions(options: Record<string, unknown>): Record<string, unknown> {
+export function buildRequestOptions(
+	node: INode,
+	options: Record<string, unknown>,
+): Record<string, unknown> {
 	const result: Record<string, unknown> = {};
 
 	// Goto options
@@ -276,11 +279,11 @@ export function buildRequestOptions(options: Record<string, unknown>): Record<st
 	}
 
 	// Cookies
-	const cookies = parseJsonArray(options.cookies, 'Cookies');
+	const cookies = parseJsonArray(node, options.cookies, 'Cookies');
 	if (cookies) result.cookies = cookies;
 
 	// Extra HTTP headers
-	const extraHeaders = parseJsonObject(options.setExtraHTTPHeaders, 'Extra HTTP Headers');
+	const extraHeaders = parseJsonObject(node, options.setExtraHTTPHeaders, 'Extra HTTP Headers');
 	if (extraHeaders) result.setExtraHTTPHeaders = extraHeaders;
 
 	// Reject patterns/resources

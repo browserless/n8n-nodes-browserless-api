@@ -44,7 +44,7 @@ export async function execute(
 	const body: Record<string, unknown> = {
 		url,
 		options: screenshotOptions,
-		...buildRequestOptions(options),
+		...buildRequestOptions(this.getNode(), options),
 	};
 
 	if (additionalFields.blockConsentModals !== undefined)

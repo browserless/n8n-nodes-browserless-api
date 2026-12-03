@@ -12,6 +12,12 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ## Operations
 
+New nodes use version 2 with a **Resource** selector: Agent, Batch Scrape, Browser,
+Crawl, Discovery, Page, and Scraper. Select a resource to see its operations.
+Existing version-1 workflows keep their original flat operation selector and saved
+parameters. Both versions use the same API execution code; no workflow migration
+is required. The node version is separate from the npm package version.
+
 - **Smart Scrape** — Scrape a page with automatic fallbacks for blocked or JS-heavy sites
 - **Screenshot** — Capture a screenshot as PNG, JPEG, or WebP
 - **PDF** — Generate a PDF document from a web page
@@ -84,3 +90,14 @@ For self-hosted Browserless instances, change the base URL to your instance addr
 - [Browserless Documentation](https://docs.browserless.io)
 - [Browserless REST API Reference](https://docs.browserless.io/rest-apis/intro)
 - [n8n Community Nodes Documentation](https://docs.n8n.io/integrations/#community-nodes)
+
+## Development checks
+
+Run `npm ci --ignore-scripts`, `npm run lint`, `npm test`, `npm run build`, and `npm run scan` before releasing.
+Dependency lifecycle scripts are unnecessary for the build; disabling them also
+avoids the scanner dependency's pnpm-only install hook.
+Lint also runs with inline suppressions disabled for production source, matching
+the community review's stricter handling of lint directives. Regression tests
+check version-1 parameter loading, version-2 resource forms, and native n8n errors.
+The local package scan checks the files that npm would publish. Provenance and
+attested-source checks still require a published release.

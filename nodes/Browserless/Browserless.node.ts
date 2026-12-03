@@ -3,6 +3,8 @@ import type {
 	IExecuteFunctions,
 	INodeExecutionData,
 	INodeType,
+	INodeProperties,
+	INodePropertyOptions,
 	INodeTypeDescription,
 	JsonObject,
 } from 'n8n-workflow';
@@ -60,13 +62,193 @@ const URL_OPERATIONS = [
 // Browser-based operations that accept Puppeteer options (viewport, cookies, auth, waitFor, etc.)
 const BROWSER_OPERATIONS = ['screenshot', 'pdf'];
 
+const operationOptions: INodePropertyOptions[] = [
+	{
+		name: 'Batch Scrape',
+		value: 'batchScrape',
+		description: 'Scrape a list of URLs asynchronously',
+		action: 'Scrape a batch of urls',
+	},
+	{
+		name: 'Cancel Agent Run',
+		value: 'agentRunCancel',
+		description: 'Cancel Agent Run and return the API response',
+		action: 'Cancel agent run',
+	},
+	{
+		name: 'Cancel Batch Scrape',
+		value: 'batchScrapeCancel',
+		description: 'Cancel Batch Scrape and return the API response',
+		action: 'Cancel batch scrape',
+	},
+	{
+		name: 'Cancel Crawl',
+		value: 'crawlCancel',
+		description: 'Cancel Crawl and return the API response',
+		action: 'Cancel crawl',
+	},
+	{
+		name: 'Crawl',
+		value: 'crawl',
+		description: 'Crawl a website and extract content from every page',
+		action: 'Crawl a website',
+	},
+	{
+		name: 'Export',
+		value: 'exportContent',
+		description: 'Fetch a URL and stream it in its native content type',
+		action: 'Export page content',
+	},
+	{
+		name: 'Get Agent Run',
+		value: 'agentRunGet',
+		description: 'Get Agent Run and return the API response',
+		action: 'Get agent run',
+	},
+	{
+		name: 'Get Batch Scrape',
+		value: 'batchScrapeGet',
+		description: 'Get Batch Scrape and return the API response',
+		action: 'Get batch scrape',
+	},
+	{
+		name: 'Get Crawl',
+		value: 'crawlGet',
+		description: 'Get Crawl and return the API response',
+		action: 'Get crawl',
+	},
+	{
+		name: 'List Agent Runs',
+		value: 'agentRunList',
+		description: 'List Agent Runs and return the API response',
+		action: 'List agent runs',
+	},
+	{
+		name: 'List Crawls',
+		value: 'crawlList',
+		description: 'List Crawls and return the API response',
+		action: 'List crawls',
+	},
+	{
+		name: 'List Scrapers',
+		value: 'scraperList',
+		description: 'List available scrapers and their APIs',
+		action: 'List available scrapers',
+	},
+	{
+		name: 'Map URLs',
+		value: 'mapUrls',
+		description: 'Discover URLs on a site or within its sitemap',
+		action: 'Discover links on a site',
+	},
+	{
+		name: 'PDF',
+		value: 'pdf',
+		description: 'Generate a PDF document from a web page',
+		action: 'Generate a PDF',
+	},
+	{
+		name: 'Performance Audit',
+		value: 'performanceAudit',
+		description: 'Run Lighthouse audits for performance, SEO, and accessibility',
+		action: 'Run a performance audit',
+	},
+	{
+		name: 'Run Agent',
+		value: 'agentRun',
+		description: 'Give the browser agent a natural-language task and return its answer',
+		action: 'Run a browser agent task',
+	},
+	{
+		name: 'Run Function',
+		value: 'runFunction',
+		description: 'Execute custom JavaScript/Puppeteer code server-side',
+		action: 'Run a custom function',
+	},
+	{
+		name: 'Run Scraper',
+		value: 'scraperRun',
+		description: 'Run a named scraper API',
+		action: 'Run a scraper API',
+	},
+	{
+		name: 'Screenshot',
+		value: 'screenshot',
+		description: 'Capture a screenshot of a page as PNG, JPEG, or WebP',
+		action: 'Take a screenshot',
+	},
+	{
+		name: 'Search',
+		value: 'search',
+		description: 'Search the web and return results',
+		action: 'Search the web',
+	},
+	{
+		name: 'Smart Scrape',
+		value: 'smartScrape',
+		description: 'Scrape a page with automatic fallbacks for blocked or JS-heavy sites',
+		action: 'Smart scrape a page',
+	},
+	{
+		name: 'Unblock',
+		value: 'unblock',
+		description: 'Get content and cookies from a protected page',
+		action: 'Unblock a page',
+	},
+];
+
+const resources = [
+	{
+		name: 'Agent',
+		value: 'agent',
+		operations: ['agentRun', 'agentRunGet', 'agentRunList', 'agentRunCancel'],
+		defaultOperation: 'agentRun',
+	},
+	{
+		name: 'Batch Scrape',
+		value: 'batchScrape',
+		operations: ['batchScrape', 'batchScrapeGet', 'batchScrapeCancel'],
+		defaultOperation: 'batchScrape',
+	},
+	{
+		name: 'Browser',
+		value: 'browser',
+		operations: ['runFunction', 'performanceAudit'],
+		defaultOperation: 'runFunction',
+	},
+	{
+		name: 'Crawl',
+		value: 'crawl',
+		operations: ['crawl', 'crawlGet', 'crawlList', 'crawlCancel'],
+		defaultOperation: 'crawl',
+	},
+	{
+		name: 'Discovery',
+		value: 'discovery',
+		operations: ['search', 'mapUrls'],
+		defaultOperation: 'search',
+	},
+	{
+		name: 'Page',
+		value: 'page',
+		operations: ['smartScrape', 'screenshot', 'pdf', 'exportContent', 'unblock'],
+		defaultOperation: 'smartScrape',
+	},
+	{
+		name: 'Scraper',
+		value: 'scraper',
+		operations: ['scraperRun', 'scraperList'],
+		defaultOperation: 'scraperRun',
+	},
+];
+
 export class Browserless implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Browserless',
 		name: 'browserless',
 		icon: { light: 'file:browserless.svg', dark: 'file:browserless.svg' },
 		group: ['transform'],
-		version: [1],
+		version: [1, 2],
 		subtitle: '={{ $parameter["operation"] }}',
 		description: 'Interact with the Browserless headless browser API',
 		defaults: {
@@ -82,149 +264,36 @@ export class Browserless implements INodeType {
 			},
 		],
 		properties: [
-			// Keep v1's flat operation selector; resource grouping needs a versioned node migration.
-			// eslint-disable-next-line @n8n/community-nodes/resource-operation-pattern
+			{
+				displayName: 'Resource',
+				name: 'resource',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: { show: { '@version': [2] } },
+				options: resources.map(({ name, value }) => ({ name, value })),
+				default: 'page',
+			},
+			// Existing workflows retain their flat selector and saved operation values.
 			{
 				displayName: 'Operation',
 				name: 'operation',
 				type: 'options',
 				noDataExpression: true,
-				options: [
-					{
-						name: 'Batch Scrape',
-						value: 'batchScrape',
-						description: 'Scrape a list of URLs asynchronously',
-						action: 'Scrape a batch of urls',
-					},
-					{
-						name: 'Cancel Agent Run',
-						value: 'agentRunCancel',
-						description: 'Cancel Agent Run and return the API response',
-						action: 'Cancel agent run',
-					},
-					{
-						name: 'Cancel Batch Scrape',
-						value: 'batchScrapeCancel',
-						description: 'Cancel Batch Scrape and return the API response',
-						action: 'Cancel batch scrape',
-					},
-					{
-						name: 'Cancel Crawl',
-						value: 'crawlCancel',
-						description: 'Cancel Crawl and return the API response',
-						action: 'Cancel crawl',
-					},
-					{
-						name: 'Crawl',
-						value: 'crawl',
-						description: 'Crawl a website and extract content from every page',
-						action: 'Crawl a website',
-					},
-					{
-						name: 'Export',
-						value: 'exportContent',
-						description: 'Fetch a URL and stream it in its native content type',
-						action: 'Export page content',
-					},
-					{
-						name: 'Get Agent Run',
-						value: 'agentRunGet',
-						description: 'Get Agent Run and return the API response',
-						action: 'Get agent run',
-					},
-					{
-						name: 'Get Batch Scrape',
-						value: 'batchScrapeGet',
-						description: 'Get Batch Scrape and return the API response',
-						action: 'Get batch scrape',
-					},
-					{
-						name: 'Get Crawl',
-						value: 'crawlGet',
-						description: 'Get Crawl and return the API response',
-						action: 'Get crawl',
-					},
-					{
-						name: 'List Agent Runs',
-						value: 'agentRunList',
-						description: 'List Agent Runs and return the API response',
-						action: 'List agent runs',
-					},
-					{
-						name: 'List Crawls',
-						value: 'crawlList',
-						description: 'List Crawls and return the API response',
-						action: 'List crawls',
-					},
-					{
-						name: 'List Scrapers',
-						value: 'scraperList',
-						description: 'List available scrapers and their APIs',
-						action: 'List available scrapers',
-					},
-					{
-						name: 'Map URLs',
-						value: 'mapUrls',
-						description: 'Discover URLs on a site or within its sitemap',
-						action: 'Discover links on a site',
-					},
-					{
-						name: 'PDF',
-						value: 'pdf',
-						description: 'Generate a PDF document from a web page',
-						action: 'Generate a PDF',
-					},
-					{
-						name: 'Performance Audit',
-						value: 'performanceAudit',
-						description: 'Run Lighthouse audits for performance, SEO, and accessibility',
-						action: 'Run a performance audit',
-					},
-					{
-						name: 'Run Agent',
-						value: 'agentRun',
-						description: 'Give the browser agent a natural-language task and return its answer',
-						action: 'Run a browser agent task',
-					},
-					{
-						name: 'Run Function',
-						value: 'runFunction',
-						description: 'Execute custom JavaScript/Puppeteer code server-side',
-						action: 'Run a custom function',
-					},
-					{
-						name: 'Run Scraper',
-						value: 'scraperRun',
-						description: 'Run a named scraper API',
-						action: 'Run a scraper API',
-					},
-					{
-						name: 'Screenshot',
-						value: 'screenshot',
-						description: 'Capture a screenshot of a page as PNG, JPEG, or WebP',
-						action: 'Take a screenshot',
-					},
-					{
-						name: 'Search',
-						value: 'search',
-						description: 'Search the web and return results',
-						action: 'Search the web',
-					},
-					{
-						name: 'Smart Scrape',
-						value: 'smartScrape',
-						description: 'Scrape a page with automatic fallbacks for blocked or JS-heavy sites',
-						action: 'Smart scrape a page',
-					},
-					{
-						name: 'Unblock',
-						value: 'unblock',
-						description: 'Get content and cookies from a protected page',
-						action: 'Unblock a page',
-					},
-				],
+				displayOptions: { show: { '@version': [1] } },
+				options: operationOptions,
 				default: 'smartScrape',
 			},
+			...resources.map(
+				({ value, operations, defaultOperation }): INodeProperties => ({
+					displayName: 'Operation',
+					name: 'operation',
+					type: 'options',
+					noDataExpression: true,
+					displayOptions: { show: { '@version': [2], resource: [value] } },
+					options: operationOptions.filter((option) => operations.includes(option.value as string)),
+					default: defaultOperation,
+				}),
+			),
 
 			// Shared URL field for operations that need it
 			getUrlField(URL_OPERATIONS),
@@ -330,6 +399,9 @@ export class Browserless implements INodeType {
 						: (error as { statusCode?: number }).statusCode !== undefined
 							? new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i })
 							: new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
+
+				// Native helper errors do not yet know which input item failed.
+				nodeError.context.itemIndex ??= i;
 
 				if (this.continueOnFail()) {
 					const json: IDataObject = { error: nodeError.message };

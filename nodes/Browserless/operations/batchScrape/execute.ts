@@ -7,7 +7,7 @@ export async function execute(
 	this: IExecuteFunctions,
 	index: number,
 ): Promise<INodeExecutionData[]> {
-	const urls = parseJsonArray(this.getNodeParameter('urls', index), 'URLs');
+	const urls = parseJsonArray(this.getNode(), this.getNodeParameter('urls', index), 'URLs');
 	if (!urls || !urls.every((url) => typeof url === 'string'))
 		throw new NodeOperationError(this.getNode(), 'URLs must be a non-empty JSON array of strings', {
 			itemIndex: index,
@@ -27,7 +27,7 @@ export async function execute(
 		const list = splitList(fields[key]);
 		if (list.length) body[key] = list;
 	}
-	const headers = parseJsonObject(fields.headers, 'Headers');
+	const headers = parseJsonObject(this.getNode(), fields.headers, 'Headers');
 	if (headers) body.headers = headers as IDataObject;
 	if (fields.webhookUrl)
 		body.webhook = {

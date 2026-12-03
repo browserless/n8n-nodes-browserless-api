@@ -75,7 +75,11 @@ export async function execute(
 	// Translate supported legacy fields; never send Puppeteer-only keys to this route.
 	if (options.waitForTimeout !== undefined) body.waitFor = options.waitForTimeout;
 	if (options.blockAds !== undefined) body.blockAds = options.blockAds;
-	const legacyHeaders = parseJsonObject(options.setExtraHTTPHeaders, 'Extra HTTP Headers');
+	const legacyHeaders = parseJsonObject(
+		this.getNode(),
+		options.setExtraHTTPHeaders,
+		'Extra HTTP Headers',
+	);
 	if (legacyHeaders) body.headers = legacyHeaders;
 	for (const key of ['proxy', 'waitFor', 'blockAds', 'maxAge', 'storeInCache', 'strategyCache']) {
 		if (additionalFields[key] !== undefined) body[key] = additionalFields[key];
@@ -87,10 +91,10 @@ export async function execute(
 		'headers',
 		'location',
 	]) {
-		const value = parseJsonObject(additionalFields[key], key);
+		const value = parseJsonObject(this.getNode(), additionalFields[key], key);
 		if (value) body[key] = value;
 	}
-	const actions = parseJsonArray(additionalFields.actions, 'Actions');
+	const actions = parseJsonArray(this.getNode(), additionalFields.actions, 'Actions');
 	if (actions) body.actions = actions;
 	const qs: IDataObject = {};
 	for (const key of ['profile', 'timeout', 'emulationOs', 'deviceType', 'emulatedDevice']) {

@@ -1,3 +1,5 @@
+import { NodeOperationError } from 'n8n-workflow';
+import type { INode } from 'n8n-workflow';
 export interface AgentRunCreated {
 	id: string;
 	status: string;
@@ -27,6 +29,7 @@ export const TERMINAL_RUN_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 export function buildAgentRunBody(
+	node: INode,
 	query: string,
 	fields: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -61,12 +64,11 @@ export function buildAgentRunBody(
 				typeof responseSchema !== 'object' ||
 				Array.isArray(responseSchema)
 			) {
-				throw new Error();
+				throw new NodeOperationError(node, 'Response Schema must be a JSON object');
 			}
 			if (Object.keys(responseSchema).length > 0) body.responseSchema = responseSchema;
 		} catch {
-			// eslint-disable-next-line @n8n/community-nodes/require-node-api-error -- kept dependency-free for Node's type-stripped unit tests; the node dispatcher wraps this error
-			throw new Error('Response Schema must be valid JSON');
+			throw new NodeOperationError(node, 'Response Schema must be valid JSON');
 		}
 	}
 

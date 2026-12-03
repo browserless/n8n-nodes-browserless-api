@@ -46,16 +46,20 @@ export async function execute(
 	const body: Record<string, unknown> = {
 		url,
 		options: pdfOptions,
-		...buildRequestOptions(options),
+		...buildRequestOptions(this.getNode(), options),
 	};
 
 	// Block consent modals
 	if (additionalFields.blockConsentModals) body.blockConsentModals = true;
 
 	// Script/style injection
-	const addScriptTag = parseJsonArray(additionalFields.addScriptTag, 'Add Script Tag');
+	const addScriptTag = parseJsonArray(
+		this.getNode(),
+		additionalFields.addScriptTag,
+		'Add Script Tag',
+	);
 	if (addScriptTag) body.addScriptTag = addScriptTag;
-	const addStyleTag = parseJsonArray(additionalFields.addStyleTag, 'Add Style Tag');
+	const addStyleTag = parseJsonArray(this.getNode(), additionalFields.addStyleTag, 'Add Style Tag');
 	if (addStyleTag) body.addStyleTag = addStyleTag;
 
 	const response = (await browserlessApiRequest.call(this, 'POST', '/chromium/pdf', body, {

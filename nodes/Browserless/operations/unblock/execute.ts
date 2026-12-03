@@ -19,10 +19,10 @@ export async function execute(
 	])
 		if (fields[key] !== undefined) body[key] = fields[key];
 	for (const key of ['gotoOptions', 'waitForSelector', 'waitForFunction', 'waitForEvent']) {
-		const value = parseJsonObject(fields[key], key);
+		const value = parseJsonObject(this.getNode(), fields[key], key);
 		if (value) body[key] = value as IDataObject;
 	}
-	const qs: IDataObject = buildConnectionQuery(fields);
+	const qs: IDataObject = buildConnectionQuery(this.getNode(), fields);
 	for (const key of ['emulationOs', 'emulatedDevice', 'deviceType', 'replay', 'solveCaptchas'])
 		if (fields[key] !== undefined && fields[key] !== '') qs[key] = fields[key];
 	const response = await browserlessApiRequest.call(this, 'POST', '/chromium/unblock', body, {

@@ -21,7 +21,7 @@ export async function execute(
 		const fields = this.getNodeParameter('additionalFields', index, {}) as IDataObject;
 		const body: IDataObject = {};
 		if (fields.url) body.url = fields.url;
-		const params = parseJsonObject(fields.params, 'Parameters');
+		const params = parseJsonObject(this.getNode(), fields.params, 'Parameters');
 		if (params) body.params = params as IDataObject;
 		response = await browserlessApiRequest.call(
 			this,

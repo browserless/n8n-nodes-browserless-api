@@ -19,7 +19,8 @@
 		"build": "n8n-node build",
 		"build:watch": "tsc --watch",
 		"dev": "n8n-node dev",
-		"lint": "n8n-node lint",
+		"lint": "n8n-node lint && eslint nodes credentials --no-inline-config --max-warnings=0",
+		"scan": "scan-community-package .",
 		"lint:fix": "n8n-node lint --fix",
 		"test": "node --test test/agentRun.test.ts test/workflowSecurity.test.cjs",
 		"test:live": "node --test test/live.agentRun.test.ts",
@@ -47,6 +48,7 @@
 	},
 	"devDependencies": {
 		"@n8n/node-cli": "*",
+		"@n8n/scan-community-package": "1.4.1",
 		"eslint": "9.32.0",
 		"husky": "^9.1.7",
 		"js-yaml": "4.3.2",
