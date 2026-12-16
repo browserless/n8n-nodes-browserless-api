@@ -1,6 +1,6 @@
 # n8n-nodes-browserless-api
 
-This is an n8n community node for [Browserless](https://www.browserless.io/?utm_source=github&utm_medium=referral&utm_campaign=n8n-nodes-browserless-api&utm_content=top-banner): real browsers for AI agents and automation, in our cloud or yours. It brings the Browserless REST APIs (scraping, screenshots, PDFs, crawling, search and a browser agent) into your n8n workflows.
+This n8n community node connects workflows to [Browserless](https://www.browserless.io/?utm_source=github&utm_medium=referral&utm_campaign=n8n-nodes-browserless-api&utm_content=top-banner): real browsers for AI agents and automation, in our cloud or yours. It brings the Browserless REST APIs (scraping, screenshots, PDFs, crawling, search and a browser agent) into your n8n workflows.
 
 [Get a free API key](https://www.browserless.io/signup/email?plan=free&utm_source=github&utm_medium=referral&utm_campaign=n8n-nodes-browserless-api&utm_content=cta-api-key) · [Docs](https://docs.browserless.io/ai-integrations/n8n?utm_source=github&utm_medium=referral&utm_campaign=n8n-nodes-browserless-api&utm_content=cta-docs) · [Install](#installation)
 
