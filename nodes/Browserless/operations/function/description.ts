@@ -5,7 +5,10 @@ export const functionFields: INodeProperties[] = [
 		displayName: 'Code',
 		name: 'code',
 		type: 'string',
-		typeOptions: { rows: 10 },
+		typeOptions: {
+			editor: 'jsEditor',
+			rows: 10,
+		},
 		required: true,
 		default: '',
 		placeholder:
