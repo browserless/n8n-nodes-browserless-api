@@ -123,3 +123,37 @@ jobs:
           npm publish "$archive" --provenance --access public --ignore-scripts "${args[@]}"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # No checkout, npm token, or extra actions: GitHub CLI is preinstalled on
+      # ubuntu-slim, and generated notes come from the GitHub API.
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          repo="${GITHUB_REPOSITORY:?}"
+          tag="${TAG:?}"
+          if [[ ! "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "unexpected release tag: $tag" >&2
+            exit 1
+          fi
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            echo "GitHub Release $tag already exists"
+            exit 0
+          fi
+          args=(--repo "$repo" --generate-notes --title "$tag")
+          if [[ "$tag" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          if ! gh release create "$tag" "${args[@]}"; then
+            # Concurrent reruns can race; succeed only if the release now exists.
+            gh release view "$tag" --repo "$repo" >/dev/null
+          fi

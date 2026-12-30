@@ -51,7 +51,12 @@ each locked action's `action.yml` and revisit exceptions after tool updates.
   without rebuilding or checking out source. As before, `prepublishOnly` does
   not run. Stable releases use npm's implicit `latest` guard; prereleases use
   `--tag next`. Tarball publication omits `gitHead`; provenance identifies the commit.
-  Do not change credentials without an approved, empirically verified migration.
+  After a successful npm publish, a separate `github-release` job creates the
+  matching GitHub Release with generated notes. That job has `contents: write`
+  only, uses the preinstalled GitHub CLI, and does not receive `NPM_TOKEN`.
+  Prerelease tags are marked as GitHub prereleases. Re-running the job succeeds
+  if the release already exists. Do not change credentials without an approved,
+  empirically verified migration.
 - Future release tags are **`v<package.json version>` only**, matching the
   v-prefixed release convention in sibling repositories. Historical unprefixed
   tags remain unchanged; release-it now produces v-prefixed tags. Administrator

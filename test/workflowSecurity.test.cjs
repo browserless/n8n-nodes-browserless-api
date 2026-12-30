@@ -181,3 +181,29 @@ test('publish verification rejects manifest aliases interpreted differently by n
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
+test('GitHub Release job stays isolated from npm publication credentials', () => {
+	const workflow = load(readFileSync('.github/workflows/publish.yml', 'utf8'));
+	assert.deepEqual(workflow.permissions, {});
+	assert.deepEqual(workflow.jobs.publish.permissions, { 'id-token': 'write' });
+	assert.equal(workflow.jobs.publish.permissions.contents, undefined);
+
+	const release = workflow.jobs['github-release'];
+	assert.equal(release.needs, 'publish');
+	assert.deepEqual(release.permissions, { contents: 'write' });
+	assert.equal(
+		release.steps.some((step) => step.uses),
+		false,
+		'release job must not add actions',
+	);
+	const serialized = JSON.stringify(release);
+	assert(!serialized.includes('NPM_TOKEN'));
+	assert(!serialized.includes('NODE_AUTH_TOKEN'));
+	assert(!serialized.includes('id-token'));
+
+	const script = release.steps.find((step) => step.name === 'Create GitHub Release').run;
+	assert.match(script, /--generate-notes/);
+	assert.match(script, /--prerelease/);
+	assert.match(script, /gh release view/);
+	assert.match(script, /gh release create/);
+});
